@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` branch exists to port it from Qt5 to Qt6. The full list of issues found and the proposed porting plan are in `doc/qt6-porting-analysis.md`. Read it before changing anything, and update it when an item is resolved.
+EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` branch exists to port it from Qt5 to Qt6. The full list of issues found and the proposed porting plan are in `doc/qt6-porting-analysis.md`. Read it before changing anything, and update it when an item is resolved. Its last section, "Status and next steps", is the hand-off point between sessions (possibly on different machines): start from there, and keep it current.
 
 ## Working rules
 

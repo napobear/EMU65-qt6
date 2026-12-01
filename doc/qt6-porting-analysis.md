@@ -130,3 +130,34 @@ Use one clear owner: `Aim65` owns the components (by value or `unique_ptr`), cha
 6. **C++17 cleanup**: `register`, `nullptr`, PMF `connect`, warning-free build with `-Wall -Wextra`.
 
 Steps 1–2 make the app run on Qt6. Steps 3–4 make it stable. Step 5 makes it emulate correctly.
+
+## 6. Static analysis triage (CodeCek scan)
+
+Scan: commit `0d9540f` (`master`), 2026-12-01 20:53 UTC, tools `semgrep:cpp`, `semgrep:secrets`, `gitleaks:secrets`, `cppcheck:c-cpp`. 56 findings (3 high, 33 medium, 20 low). Secret scanners: no findings. The `qt6` branch only adds documentation on top of `0d9540f`, so line numbers match the current code. Every finding was checked by hand against the source (cppcheck is not installed locally, so the scan was not re-run).
+
+| Group | Count | Findings | Verdict | Action |
+|---|---|---|---|---|
+| A. Dead code | 29 | All findings in `src/M6502/Debug.c` (20) and `src/M6502/ConDebug.c` (9), including 2 of the 3 "high" (`uninitvar J/F`, Debug.c:155) | Neither file is in `EMU65.pro`. Neither can compile: they include `NES.h` / `Console.h`, which do not exist, and reference `SRAM`, `VPage`, `SPRITES16` from another Fayzullin emulator. `J`/`F` are passed by value and overwritten immediately in `ShowCpuStatus`, so they are harmless | Delete both files (do not fix) |
+| B. Scanner configuration | 1 | `cppcheck.unknownMacro`, `include/debug/aiminspector.h:20` (third "high") | cppcheck does not know `Q_PROPERTY` | Run cppcheck with `--library=qt`; not a bug |
+| C. Real bugs | 6 | `uninitMemberVarPrivate Cpu::m_cpu` (cpu.cpp:6); `unreadVariable displayPosition` (leddisplay.cpp:277–293, ×5) | `m_cpu` uninitialised = §4.3 E5 (**high priority** in practice). `displayPosition` is a symptom of the LED digit decode bug §4.3 E6 | Fix: zero-initialise `M6502`, set `IPeriod`, `Reset6502()` before `Run6502()`; rewrite `GetTargetDisplayFromAddrRegister` |
+| D. `sprintf` in compiled code | 10 | cpu.cpp:82, 89, 94, 97; iocomponent.cpp:106, 110, 123, 129; leddisplay.cpp:195, 223 | No overflow is possible with the current formats: maximum output is about 55/128, 14/128 and 50/64 bytes | Hardening: `snprintf` or `std::string`/`QString::asprintf` |
+| E. Style | 8 | `noExplicitConstructor` (cpuchannel.h:17, imageloader.h:18, aim65controller.h:13); `missingOverride` (cpuchannel.h:31, 35; leddisplayqtproxy.h:28); `passedByValue` (fileprinter.cpp:13); `useInitializationList` (aim65controller.cpp:6) | Valid. `override` is also missing in many classes the scanner did not list (IOChannel, KeyboardProxy, Aim65Proxy, LedDisplay, Printer, Keyboard...). `Aim65Controller` is slated for removal | C++17 cleanup phase |
+| F. Third-party core style | 2 | `clarifyCalculation`, `include/M6502/Codes.h:106–107` | `Rg&R->A? 0:Z_FLAG` parses as `(Rg&R->A)?0:Z_FLAG`, which is correct BIT semantics | Leave as is, or add parentheses (Fayzullin core: minimal changes) |
+
+Additional issues found during the verification and not reported by the scanner:
+
+- `src/M6502/cpu.cpp:88, 93, 107`: the statement `S[stringBufferSize];` reads `S[128]`, out of bounds. It has no effect, but it is undefined behaviour (only under `EMU65_DEBUG`). Remove it.
+- `src/iocomponents/leddisplay.cpp:223`: a `sprintf` fills `S`, which is never used. The surrounding code opens and closes `leddbglog.txt` for every cursor digit (see §4.3 E10).
+
+Conclusion: none of the 3 "high" findings is a real defect. The most significant real issue is the "medium" `Cpu::m_cpu` uninitialised.
+
+## 7. Status and next steps
+
+Last updated: 2026-12-01.
+
+- [x] Full code analysis and Qt6 test build (§1–§5)
+- [x] Static analysis triage (§6)
+- [ ] **Next:** fix the triaged findings in this order: A (delete `Debug.c`/`ConDebug.c`) → C (`m_cpu` initialisation + Reset, LED decode) → D (`snprintf`, remove the `S[128]` statements) → E (`explicit`/`override`/const ref). F is left untouched.
+- [ ] Then follow the porting plan in §5, starting from step 1 (repository hygiene + CMake).
+
+Each step needs the user's approval before code is changed.
