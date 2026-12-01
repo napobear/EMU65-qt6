@@ -1,0 +1,132 @@
+# EMU65 — Qt5 → Qt6 Porting Analysis
+
+Date: 2026-12-01 · Branch: `qt6` (base commit `0d9540f`) · Toolchain checked: Qt 6.12.0 (`qmake6`), GCC, openSUSE.
+
+Analysis only: no source file was changed to produce this report.
+
+## 1. Executive summary
+
+| Area | Status under Qt6 | Effort |
+|---|---|---|
+| C++ compile | **Builds and links today** with `qmake6` (warnings only) | Low |
+| QML | **Both windows fail to load**: `QtQuick.Controls 1.0` no longer exists | Medium |
+| Build system | Works, but is a Qt Creator 2.x wizard template (Maemo/Harmattan/BlackBerry) that writes the binary into the source tree | Medium |
+| Runtime paths | Every resource is opened relative to the CWD | Low/Medium |
+| Threading and ownership | Data races, double ownership, uncaught exceptions on the CPU thread. These are **not** caused by Qt6, but they are the cause of the known SIGABRT/SIGSEGV and they block a reliable port | High |
+
+The Qt-specific C++ changes are small. Most of the work is in QML (Controls 1 → Controls 2), the build and resource system, and fixing the threading and ownership model.
+
+## 2. Verified facts (commands actually run)
+
+- Out-of-tree build: `qmake6 EMU65.pro -after "DESTDIR=<builddir>" && make -j8` → exit 0.
+- Without `-after`, the `DESTDIR = $$PWD` line in `EMU65.pro` overrides a command-line `DESTDIR` and drops `EMU65` into the repository root.
+- Running `QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen ./EMU65` (CWD with `qml/` and `res/` present):
+  ```
+  QQmlApplicationEngine failed to load component
+  qml/EMU65/main.qml:2:1: module "QtQuick.Controls" version 1.0 is not installed
+  qml/EMU65/aiminspector.qml:2:1: module "QtQuick.Controls" version 1.0 is not installed
+  ```
+  The process keeps running with no window. The `QThread` running the CPU stays at about 99% CPU.
+- Without `QT_FORCE_STDERR_LOGGING=1`, Qt sends these messages to journald, so the console shows nothing. Keep this in mind when debugging.
+- `qmllint` (Qt6) reports, besides the missing types: deprecated implicit `Connections` handlers, deprecated injected `event` parameter, unqualified access to context properties, `parent.Center` (no such member), and conflicting anchors.
+
+## 3. Qt6-specific issues
+
+### 3.1 QML — blocking
+
+| # | Location | Issue | Qt6 fix |
+|---|---|---|---|
+| Q1 | `qml/EMU65/main.qml:2`, `aiminspector.qml:2` | `import QtQuick.Controls 1.0`: Controls 1 was removed in Qt6 | `import QtQuick.Controls` (Controls 2). `ApplicationWindow`, `menuBar: MenuBar { Menu { MenuItem/Action } }` exist with similar names, but the API is not identical (`MenuItem.onTriggered` works; use `Action` for shortcuts) |
+| Q2 | `main.qml:20`, `main.qml:138` | `aim65Controller.Start()` refers to a context property that is commented out in `main.cpp:28` → `ReferenceError` | Expose a controller (or `aim65`) consistently |
+| Q3 | `main.cpp:16-17` vs `:26-30` | `QQmlApplicationEngine(url)` loads QML **in the constructor**, before the context properties are set, so the initial bindings see `undefined` | Create the engine, set the context properties, then call `engine.load()`. Better: register types with `QML_ELEMENT`/`QML_SINGLETON` + `qt_add_qml_module` |
+| Q4 | `main.cpp:16-17` | Two `QQmlApplicationEngine` instances (one per window) | One engine is enough; the inspector can be a second `Window` loaded by the same engine |
+
+### 3.2 QML — deprecations and latent bugs
+
+| # | Location | Issue |
+|---|---|---|
+| Q5 | `main.qml:204`, `aiminspector.qml:254,267,281,295,309` | `Connections { onFoo: ... }` is deprecated → `function onFoo() { ... }` |
+| Q6 | `main.qml:225` | `Keys.onPressed: { ... event ... }`: injected parameter is deprecated → `Keys.onPressed: (event) => { ... }` |
+| Q7 | `main.qml:226` | `keyboard.pressedKey = event.key`: `event.key` is a `Qt::Key` (e.g. `0x01000004` for Return, same code for `a` and `A`) assigned to a `char` property, so it is truncated. Use `event.text`, with an explicit mapping for special keys |
+| Q8 | `main.qml:184` | `anchors.horizontalCenter: parent.Center` (typo), and it conflicts with the `left`/`right` anchors |
+| Q9 | everywhere | `qsTr()` used on colours and on dynamic strings (`qsTr(ledDisplay.GetLedDisplay())`): harmless but wrong |
+| Q10 | everywhere | Versioned imports (`QtQuick 2.0`, `QtQuick.Window 2.0`) still work; Qt6 style is versionless imports |
+| Q11 | `aim65proxy.h:20`, `keyboardqtproxy.h:17` | `Q_PROPERTY` without `NOTIFY` but bound from QML → "non-NOTIFYable property" warnings; `GetResetButton()` always returns `true` |
+| Q12 | `main.qml:47` etc. | Images loaded as `../../res/img/*.png`, relative to the QML file location. This breaks as soon as QML moves into a resource/module |
+
+### 3.3 Build system
+
+| # | Issue | Recommendation |
+|---|---|---|
+| B1 | `qtquick2applicationviewer/*` is a Qt Creator wizard template (`qtcAddDeployment`, Maemo5, Harmattan, BlackBerry, `Q_WS_SIMULATOR`). The `QtQuick2ApplicationViewer` class is compiled but **never used** | Remove it; move to CMake |
+| B2 | Qt6's recommended build system is CMake (`qt_add_executable`, `qt_add_qml_module`, `qt_add_resources`). qmake is still supported | Write a `CMakeLists.txt`; keep `.pro` only during the transition |
+| B3 | `CONFIG += c++14` has no effect: Qt6 requires and forces C++17 | Declare `CMAKE_CXX_STANDARD 17` (or 20) |
+| B4 | `DESTDIR = $$PWD` writes the binary into the source tree | Remove it; build out of tree |
+| B5 | Build artifacts and personal files are committed: `EMU65.exe`, `debug/*.obj`, `vc110.pdb`, `build/*.o`, `Makefile*`, `EMU65.pro.user*`, `*.txt` logs, `somefile.BIN`, `res/rom/#AIMMON11.OBJ#`, `include/iocomponents/printer.h~`. There is no `.gitignore` | Add a `.gitignore` and untrack them (needs user approval) |
+| B6 | `OTHER_FILES += EMU65/qml/EMU65/main.qml`: wrong path | Becomes irrelevant with `qt_add_qml_module` |
+
+### 3.4 C++ / Qt API (minor)
+
+| # | Location | Issue |
+|---|---|---|
+| C1 | `M6502.h` (all prototypes), `M6502.cpp:297,367,372,384,396` | The `register` keyword is ill-formed in C++17. GCC only warns (`-Wregister`), **Clang treats it as an error**. Remove it, or compile `M6502.cpp` as C/C++14 |
+| C2 | `main.cpp:24`, `aim65controller.cpp:8`, `qtquick2applicationviewer.cpp:50` | String-based `SIGNAL()/SLOT()` still works in Qt6; use pointer-to-member `connect` for compile-time checking |
+| C3 | all `QObject *parent = 0` | → `nullptr` |
+| C4 | `aiminspector.h` included by `iocomponent.h` | The emulation core depends on `QObject` (AimInspector). This breaks the stated "frontend-agnostic" layering and pulls Qt into the CPU hot path |
+
+## 4. Runtime and architecture issues (independent of Qt version, but blocking)
+
+These explain the "SIGABRT and/or SIGSEGV" in commit `02fa392`.
+
+### 4.1 Threading
+
+| # | Location | Issue |
+|---|---|---|
+| T1 | `main.cpp:22-25`, `aim65proxy.cpp:19-23` | `Aim65Proxy` is moved to `aimThread`, and its `Start()` slot calls `Run6502()`, an infinite loop. That thread's event loop never runs again, so no queued call can reach the proxy |
+| T2 | `main.cpp:22` | `QThread aimThread` lives on the stack of `main()`. When `app.exec()` returns, the thread is destroyed while still running → `QThread: Destroyed while thread is still running` → **abort**. No stop path exists (`Cpu::Halt()` is never reachable from QML) |
+| T3 | `cpu.h:117` | `m_halt` is a plain `bool` written by the GUI thread (`SetResetButton`) and read by the CPU thread (`CheckInterrupts`) → data race; must be `std::atomic<bool>` |
+| T4 | `aim65proxy.cpp:25` | QML writes `aim65.resetButton` → `SetResetButton()` runs **in the GUI thread** on an object that lives in another thread, and calls `Cpu::Reset()` / `Start()` (which re-enters `Run6502` on the GUI thread, freezing the UI) |
+| T5 | `leddisplayqtproxy.cpp:30-65` | `m_ledDisplays` is written by the CPU thread (`triggerDisplayDigitChanged`) and read by the GUI thread (`GetLedDisplay`) with no synchronisation. The signal is queued (the proxy lives in the GUI thread), the data is not |
+| T6 | `iocomponent.cpp:93-98`, `aiminspector.cpp` | **Every** memory write calls `AimInspector::Set*Status()` from the CPU thread: it assigns a `QString` member read by the GUI thread and emits a signal. Data race on `QString` → very likely SIGSEGV source. It also builds a 33-line `sprintf` dump on every write (massive slowdown) |
+| T7 | `keyboardqtproxy.cpp:23-27` | The key press is written from the GUI thread straight into `Keyboard` registers and `IOBus::m_irqLine`, both read by the CPU thread with no synchronisation |
+
+**Suggested model:** a single `EmulatorWorker` (QObject) living in its own `QThread`. It runs the CPU in timed slices (`Exec6502` with N cycles, then returns to the event loop via a `QTimer` or `QMetaObject::invokeMethod(..., Qt::QueuedConnection)`) so it can receive queued commands (reset, key press, stop). It publishes immutable snapshots (LED string, debug text) to the GUI through queued signals that carry the data by value. On shutdown: `requestInterruption()` / `quit()` + `wait()` before `QThread` is destroyed.
+
+### 4.2 Ownership and lifetime (double free / use-after-free)
+
+| # | Location | Issue |
+|---|---|---|
+| O1 | `aim65proxy.cpp:16`, `keyboardqtproxy.cpp:15`, `leddisplayqtproxy.cpp:27` | `RegisterProxy()` wraps `this` in a new `std::shared_ptr` → the collection owns the object while it also has a QObject parent/owner |
+| O2 | `leddisplay.cpp:74` | `LedDisplay` builds a **second** independent `shared_ptr` from the same `LedDisplayProxy*` → double delete |
+| O3 | `aim65proxy.cpp:5`, `aim65controller.cpp:6` | `shared_ptr<Aim65>` around a singleton; `shared_ptr<Aim65Proxy>` around a pointer already owned by `UiProxyCollection` |
+| O4 | `iobus.cpp:29`, `iocomponentirq.cpp:28` | `IOBus` holds `shared_ptr<IOChannel>(raw)` **and** `IOComponentIRQ::m_channel` builds another `shared_ptr` from the same raw pointer → double delete; and `IOChannel::~IOChannel` calls `IOBus::DetachIOChannel` while the bus vector is being destroyed |
+| O5 | `keyboardqtproxy.h:30` | `shared_ptr<Keyboard>` while `IOChannel::m_component` is a `unique_ptr` to the same object |
+
+Use one clear owner: `Aim65` owns the components (by value or `unique_ptr`), channels hold non-owning references, and proxies are QObjects owned by Qt (parent) or by `main()`.
+
+### 4.3 Emulation correctness
+
+| # | Location | Issue |
+|---|---|---|
+| E1 | `iobus.cpp:101-104` | Any access to an unmapped address throws `UnmappedMemoryException`. Nothing catches it on the CPU thread → `std::terminate` → **SIGABRT**. On a real AIM-65, unmapped reads return bus noise (often `0xFF`). The expansion space (0x0400–0x9FFF) and the optional ROMs (0xB000–0xDFFF) are unmapped |
+| E2 | `unmappedmemoryexception.h:9` | `what()` lacks `const noexcept`, so it **does not override** `std::exception::what()`; the header guard is misspelled (`UNMAPPEDMEMORYEXCEPION_H`) |
+| E3 | `iobus.cpp:52-59`, `printer.cpp:31-43` | Non-void functions with paths that return nothing → UB (`-Wreturn-type`) |
+| E4 | `printer.cpp:54-62` | `bufferContents` is read uninitialised, and the condition is inverted (reads only when garbage > 0) |
+| E5 | `cpu.h:102`, `aim65proxy.cpp:21` | `M6502 m_cpu` is never zero-initialised and `Reset6502()` is not called before `Run6502()` (commented out). `PC`, `IPeriod`, `ICount` and `Trap` start as garbage. `IPeriod` is never set |
+| E6 | `leddisplay.cpp:269` | `digitOffset = RA << 6` (should extract A0/A1: `RA & 0x03`); `GetCursorTargetDisplaysFromAddrRegister` uses `RA >> 6`, which is also wrong. The magic return value `5` is used as an "invalid" sentinel for an address |
+| E7 | `aiminspector.cpp:87` | `SetPrinterStatus` writes `m_ledStatus` |
+| E8 | `keyboardqtproxy.h:29` | `m_pressedKey` is uninitialised |
+| E9 | `iobus.cpp:61-107`, `iochannel.cpp:38-51` | Every CPU memory access linearly scans every channel's address vector, and copies a `shared_ptr` per channel (atomic refcount). This is O(channels × range) per access: tens of thousands of comparisons per opcode. A 64 KiB lookup table of channel pointers would be O(1) |
+| E10 | `leddisplay.cpp:193-198, 221-225`, `cpu.cpp:54` | Opens/appends a log file (`leddbglog.txt`, tracked in git; `var/log/dbgoutput.log`) for every displayed character, on the CPU thread |
+| E11 | `aim65.cpp:32`, `fileprinter.cpp:3`, `audiotape.cpp:27`, `main.cpp:16-17` | All paths are relative to the CWD (`res/rom/AIMMON11.BIN`, `qml/EMU65/main.qml`) or to an assumed build directory (`../../res/printer.txt`). If the ROM is missing, `ImageContents()` returns `nullptr` and the `IOComponent` constructor dereferences it |
+
+## 5. Suggested porting plan (for approval)
+
+1. **Hygiene**: `.gitignore`, untrack artifacts, drop `qtquick2applicationviewer`, add `CMakeLists.txt` (C++17, `qt_add_qml_module` with QML + images, `qt_add_resources` for the ROM). Keep `.pro` until CMake is verified.
+2. **QML to Controls 2**: imports, `ApplicationWindow`/`MenuBar`, `Connections` functions, `Keys.onPressed` arrow function, `event.text` for keys, fix anchors. Single engine, context objects set before `load()`, or `QML_ELEMENT`/`QML_SINGLETON`.
+3. **Ownership**: remove every `shared_ptr(this)` / `shared_ptr(raw)` double ownership; one owner per object.
+4. **Threading**: worker + sliced execution, atomic halt flag, queued commands in, data snapshots out, clean shutdown.
+5. **Emulation fixes**: unmapped reads → `0xFF` (no throw), Reset before Run, `IPeriod`, LED decode, printer buffer, O(1) address decode, remove hot-path file logging (or gate it on `EMU65_DEBUG`).
+6. **C++17 cleanup**: `register`, `nullptr`, PMF `connect`, warning-free build with `-Wall -Wextra`.
+
+Steps 1–2 make the app run on Qt6. Steps 3–4 make it stable. Step 5 makes it emulate correctly.

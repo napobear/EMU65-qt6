@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` branch exists to port it from Qt5 to Qt6. The full list of issues found and the proposed porting plan are in `doc/qt6-porting-analysis.md`. Read it before changing anything, and update it when an item is resolved.
+
+## Working rules
+
+- All produced material (code, comments, docs, commit messages) is in English. Chat with the user in Italian.
+- Do not modify code during analysis phases unless the user explicitly asks for changes.
+- `src/M6502/M6502.cpp`, `include/M6502/{M6502.h,Codes.h,Tables.h}` and `src/M6502/{Debug.c,ConDebug.c}` derive from Marat Fayzullin's M6502 core (non-commercial licence, "notify me if you make any changes"). Keep changes there minimal and mark them, as the existing `LM --` / `DJS -` comments do. `Debug.c` and `ConDebug.c` are not part of the build.
+- Many build artifacts and logs are tracked in git (`EMU65.exe`, `debug/`, `build/`, `Makefile*`, `vc110.pdb`, `*.pro.user*`, `leddbglog.txt`, `dbgoutput.txt`, `somefile.BIN`). Never add new ones, and ask before untracking existing ones.
+- Running the app from the repo root appends to the tracked `leddbglog.txt`. Run it from a scratch directory instead (see below).
+
+## Build and run
+
+Qt 6 (`qmake6`, Qt 6.12 at `/usr/lib64/qt6`) and Qt 5 (`qmake-qt5`) are both installed. Only qmake exists today; there is no CMake build yet.
+
+`EMU65.pro` sets `DESTDIR = $$PWD`, which overrides a plain command-line `DESTDIR` and drops the binary into the repo. Always build out of tree with `-after`:
+
+```sh
+B=/path/to/scratch/build6
+mkdir -p "$B" && cd "$B"
+qmake6 /home/roberto/git/retrocomputing-/6502-/EMU65-qt6/EMU65.pro -after "DESTDIR=$B"
+make -j8
+```
+
+The executable opens `qml/EMU65/main.qml` and `res/rom/AIMMON11.BIN` **relative to the current working directory**. Run it from a directory that contains symlinks to the repo's `qml/` and `res/`:
+
+```sh
+cd /path/to/scratch/run && ln -sfn <repo>/qml qml && ln -sfn <repo>/res res
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 5 "$B/EMU65"
+```
+
+`QT_FORCE_STDERR_LOGGING=1` is required. Otherwise Qt sends QML errors to journald and the console stays silent. `kernel.yama.ptrace_scope=1`, so `gdb -p` attach fails; start the program under gdb instead.
+
+QML lint: `/usr/lib64/qt6/bin/qmllint qml/EMU65/main.qml qml/EMU65/aiminspector.qml`
+
+There are no tests. Optional debug tracing is enabled with `DEFINES += EMU65_DEBUG` in `EMU65.pro` (it gates `Cpu::UpdateDbgStatus`/`GetCpuDebugData`).
+
+## Architecture
+
+**Bootstrap.** `main.cpp` creates `Aim65Proxy(Aim65::GetInstance())`. Its constructor calls `Aim65::Initialise()` → `InitialiseIOComponents()` + `InitialiseCpu()`. Each `Initialise*()` method in `src/aim65.cpp` creates a component for a fixed address range and binds it to a new `IOChannel`. The `IOChannel` constructor attaches itself to the `IOBus` singleton. `aim65.cpp` holds the authoritative AIM-65 memory map comment.
+
+**Memory bus.** The CPU never sees memory directly:
+`M6502 core → Rd6502/Wr6502 (C callbacks at the bottom of M6502.cpp) → static Cpu* → CpuChannel → IOBus::GetIOChannel(addr) → IOChannel → IOComponent::GetRegisterValue/SetRegister`.
+- `IOComponent` stores registers in a `std::map<word, byte>` plus a `std::vector<word>` address list. `IOComponentIRQ` adds a back-pointer to its channel so it can raise `IOBus::SetIRQLine()`. Subclasses: `Keyboard` (R6532 RIOT, 0xA480), `Printer` (0xA800), `AudioTape` (R6522 VIA, 0xA000, stub), `LedDisplay` (0xAC00–0xAC43, not IRQ-capable). Plain `IOComponent`s back the RAM (0x0000–0x03FF), the monitor RIOT RAM (0xA400) and the monitor ROM (0xE000, loaded by `ImageLoader`).
+- `IOBus` has one special case: address `0xF08C` (monitor `PRDOT0`) is routed to the printer channel, so printing is trapped instead of executing the ROM routine. `IOComponent::GetRegisterValue` also hard-codes values at `0xA800` (KB mode) and `0xA411` (printer off).
+- An unmapped address throws `UnmappedMemoryException`, and nothing catches it on the CPU thread.
+
+**CPU.** `Cpu` (singleton, `src/M6502/cpu.cpp`) wraps one `M6502` struct. `Run()` calls `Run6502()`, which loops forever and calls `Loop6502()` → `Cpu::CheckInterrupts()` every `IPeriod` cycles. It returns `INT_QUIT` when `m_halt` is set, and `INT_IRQ` when the bus IRQ line is high. `Codes.h` is the opcode `switch` body, `#include`d inside `Run6502`/`Exec6502`.
+
+**UI layer.** `src/ui/*` holds QObject proxies (`Aim65Proxy`, `KeyboardProxy`, `LedDisplayProxy`). Each proxy registers itself in the `UiProxyCollection` singleton in its constructor. `main.cpp` exposes them to QML as context properties `aim65`, `keyboard`, `ledDisplay` (main window) and `aimInspector` (debug window, `AimInspector` singleton). The data flows like this:
+- LED: `LedDisplay::SetRegister` → `LedDisplayProxy::triggerDisplayDigitChanged` → `displayDigitChanged` signal → QML calls `GetLedDisplay()`.
+- Keys: QML `keyboard.pressedKey = …` → `Keyboard::onKeyPressed` → register write + IRQ.
+- Debug: every `IOComponent::SetRegister` pushes a text dump into `AimInspector`.
+
+**Threading (current, known broken).** `Aim65Proxy` is moved to a stack-allocated `QThread` in `main()`, and its `Start()` slot runs `Run6502()` forever, so that thread's event loop never runs again. Nothing else runs on that thread; the proxies, `AimInspector` and the `Keyboard` registers are touched from both threads with no synchronisation. Objects are also owned twice: proxies and channels are wrapped in independent `shared_ptr`s built from the same raw pointer. Treat lifetime and threading as unsafe until the ownership and threading sections of the analysis document are addressed. `Aim65Controller` is an unused, alternative attempt at the same thread setup.
+
+`qtquick2applicationviewer/` is a Qt Creator wizard leftover. Its class is never used; only its `.pri` matters, because it adds `QT += qml quick` and the deployment rules.
