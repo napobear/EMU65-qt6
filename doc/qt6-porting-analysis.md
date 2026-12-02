@@ -216,9 +216,15 @@ Last updated: 2026-12-02 (§5 step 2 done).
   - Additional: removed `qsTr()` from all color/border.color properties (Qt6 type checker rejects string-returning function calls for `color` properties); removed invalid `parent.Center` anchor and conflicting `anchors.horizontalCenter`+`anchors.left` on STEP Text; PMF connect for aimThread.
   - `[unqualified]` warnings for context properties remain (expected with `setContextProperty`; fix deferred to step 6 / `QML_ELEMENT` registration).
   - Runtime: QML loads cleanly. Crash on startup from pre-existing cross-thread `AimInspector` signal (§T findings); this is §5 step 3.
-- [ ] §5 step 3: Ownership fixes (remove `shared_ptr(this)`, one owner per object).
+- [x] §5 step 3: Ownership fixes.
+  - `UiProxyCollection` changed from `shared_ptr` members to raw non-owning pointers; `InsertXProxy` signatures updated accordingly.
+  - All three `RegisterProxy()` implementations now pass `this` directly instead of constructing a `shared_ptr` from it.
+  - `Aim65Proxy::m_aim65` and `KeyboardProxy::m_keyboard` changed from `shared_ptr` (wrapping objects they did not own) to raw non-owning pointers.
+  - `KeyboardProxy` and `LedDisplayProxy` were leaked local `new` expressions in `aim65.cpp`; now stored as `m_keyboardProxy`/`m_ledProxy` members of `Aim65`, deleted in `~Aim65`.
+  - `nullptr` and `override` applied to `Aim65Proxy` and `KeyboardProxy` headers.
+  - Builds clean; runtime behaviour unchanged (cross-thread `AimInspector` crash is §5 step 4).
 - [ ] §5 step 4: Threading rewrite (worker + atomic halt, queued commands, data snapshots, clean shutdown).
 - [ ] §5 step 5: Emulation fixes (unmapped reads → 0xFF, printer buffer, O(1) address decode, remove hot-path file logging).
 - [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
 
-Resume point: §5 steps 1 and 2 done. Next: §5 step 3 (ownership fixes). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
+Resume point: §5 steps 1–3 done. Next: §5 step 4 (threading rewrite). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
