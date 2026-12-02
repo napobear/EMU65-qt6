@@ -4,7 +4,7 @@
 #include <memory>
 #include <QObject>
 #include <QThread>
-#include "../include/ui/aim65proxy.h"
+#include "aim65proxy.h"
 
 class Aim65Controller : public QObject
 {

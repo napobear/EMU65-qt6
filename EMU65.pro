@@ -1,9 +1,6 @@
-# Add more folders to ship with the application, here
-folder_01.source = qml/EMU65
-folder_01.target = qml
-DEPLOYMENTFOLDERS = folder_01
+QT += qml quick
 
-CONFIG += c++14
+CONFIG += c++17
 #DEFINES += EMU65_DEBUG
 
 # Additional import path used to resolve QML modules in Creator's code model
@@ -45,9 +42,6 @@ SOURCES += src/main.cpp \
 # Installation path
 # target.path =
 
-# Please do not modify the following two lines. Required for deployment.
-include(qtquick2applicationviewer/qtquick2applicationviewer.pri)
-qtcAddDeployment()
 
 HEADERS += include/aim65.h \
     include/globals.h \
