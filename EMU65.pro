@@ -1,6 +1,7 @@
 QT += qml quick
 
 CONFIG += c++17
+DEFINES += EXEC6502
 #DEFINES += EMU65_DEBUG
 
 # Additional import path used to resolve QML modules in Creator's code model

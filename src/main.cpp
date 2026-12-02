@@ -7,17 +7,34 @@
 #include "../include/ui/uiproxycollection.h"
 #include "../include/debug/aiminspector.h"
 #include "../include/ui/aim65proxy.h"
+#include "../include/ui/keyboardqtproxy.h"
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+
+    // Create AimInspector in the GUI thread before the CPU thread starts.
+    // If the first call happened from the worker thread, QML would refuse to
+    // connect to its signals ("Illegal attempt to connect … different thread").
+    AimInspector::GetInstance();
 
     UiProxyCollection* proxyCollection = UiProxyCollection::GetInstance();
     Aim65Proxy* aim65Proxy = new Aim65Proxy(Aim65::GetInstance());
 
     QThread aimThread;
     aim65Proxy->moveToThread(&aimThread);
+
+    // Start() runs in the worker thread when the thread's event loop starts.
     QObject::connect(&aimThread, &QThread::started, aim65Proxy, &Aim65Proxy::Start);
+    // Stop() runs in the worker thread (queued), stops the timer and calls quit().
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, aim65Proxy, &Aim65Proxy::Stop);
+
+    // Key presses: GUI thread emits keyPressed, worker thread calls deliverKey.
+    // Auto connection resolves to QueuedConnection across thread boundaries.
+    KeyboardProxy* keyboardProxy = proxyCollection->GetKeyboardProxy();
+    QObject::connect(keyboardProxy, &KeyboardProxy::keyPressed,
+                     aim65Proxy,    &Aim65Proxy::deliverKey);
+
     aimThread.start();
 
     // Context properties must be set before load() so that initial bindings
@@ -26,10 +43,18 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("aimInspector", AimInspector::GetInstance());
     engine.rootContext()->setContextProperty("aim65",        proxyCollection->GetAim65Proxy());
-    engine.rootContext()->setContextProperty("keyboard",     proxyCollection->GetKeyboardProxy());
+    engine.rootContext()->setContextProperty("keyboard",     keyboardProxy);
     engine.rootContext()->setContextProperty("ledDisplay",   proxyCollection->GetLedDisplayProxy());
     engine.load(QUrl("qml/EMU65/main.qml"));
     engine.load(QUrl("qml/EMU65/aiminspector.qml"));
 
-    return app.exec();
+    int ret = app.exec();
+
+    // aboutToQuit was fired before app.exec() returned; Stop() was queued to
+    // the worker thread, which called thread()->quit().  Wait for it to finish
+    // cleanly before destroying stack objects.
+    aimThread.wait();
+    delete aim65Proxy;
+
+    return ret;
 }

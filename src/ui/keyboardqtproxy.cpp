@@ -1,6 +1,7 @@
 #include "../../include/ui/keyboardqtproxy.h"
 
-KeyboardProxy::KeyboardProxy(Keyboard *keyboard, QObject *parent) : QObject(parent), UiProxy(), m_keyboard(keyboard)
+KeyboardProxy::KeyboardProxy(Keyboard *keyboard, QObject *parent)
+    : QObject(parent), UiProxy(), m_keyboard(keyboard), m_pressedKey('\0')
 {
     RegisterProxy();
 }
@@ -21,8 +22,14 @@ char KeyboardProxy::GetPressedKey() const
 
 void KeyboardProxy::SetPressedKey(char key)
 {
-    this->m_pressedKey = key;
-    this->m_keyboard->onKeyPressed(key);
+    m_pressedKey = key;
+    // Emit via queued connection to Aim65Proxy::deliverKey (worker thread).
+    emit keyPressed(key);
+}
+
+Keyboard* KeyboardProxy::GetKeyboard() const
+{
+    return m_keyboard;
 }
 
 

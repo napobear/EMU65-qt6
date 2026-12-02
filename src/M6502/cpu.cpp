@@ -26,9 +26,14 @@ Cpu* Cpu::GetInstance()
 
 void Cpu::Run()
 {
-    this->m_halt = false;
-    Reset6502(&this->m_cpu); // load reset vector, initialise registers
-    Run6502(&this->m_cpu);
+    m_halt = false;
+    Reset6502(&m_cpu); // load reset vector, initialise registers
+    // Execution is driven by the timer in Aim65Proxy::runSlice().
+}
+
+int Cpu::ExecuteOpcode(int runCycles)
+{
+    return Exec6502(&m_cpu, runCycles);
 }
 
 byte Cpu::Read(word address)

@@ -23,8 +23,12 @@ public:
     void RegisterProxy() override;
     char GetPressedKey() const;
     void SetPressedKey(char key);
+    Keyboard* GetKeyboard() const;
 public slots:
 signals:
+    // Emitted from SetPressedKey (GUI thread); connected to Aim65Proxy::deliverKey
+    // (worker thread) via auto/queued connection.
+    void keyPressed(char key);
 private:
     char m_pressedKey;
     Keyboard* m_keyboard;

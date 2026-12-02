@@ -2,17 +2,19 @@
 #define AIM65PROXY_H
 
 #include <QObject>
+#include <QTimer>
 #include "../aim65.h"
 #include "uiproxy.h"
 #include "uiproxycollection.h"
 
 class Aim65;
+class Keyboard;
 
 /**
- * This class decouples the application top-level window
- * Qt frontend from the entry point logic to the system.
- * Obtains and delivers all the necessary basic emulator functions that should be exposed
- * to the user.
+ * QObject proxy for the AIM-65 machine. Lives in the emulator worker thread.
+ * Drives CPU execution via a zero-interval QTimer (timed slices via Exec6502).
+ * GUI commands (reset, key press) are delivered as queued signals so they
+ * always execute in the worker thread.
  */
 class Aim65Proxy : public QObject, public UiProxy
 {
@@ -26,12 +28,31 @@ public:
     ~Aim65Proxy() override;
     void RegisterProxy() override;
     bool GetResetButton() const;
+
 public slots:
-    void SetResetButton(bool newState);
+    // Called from QThread::started (runs in worker thread).
     void Start();
+    // Called via queued connection from app::aboutToQuit (runs in worker thread).
+    void Stop();
+    // Called via queued invocation from SetResetButton (runs in worker thread).
+    void Reset();
+    // Called from KeyboardProxy::keyPressed signal (runs in worker thread).
+    void deliverKey(char key);
+    // Q_PROPERTY setter — runs in GUI thread; dispatches to worker via invokeMethod.
+    void SetResetButton(bool newState);
+
 signals:
+
+private slots:
+    void runSlice();
+
 private:
-    Aim65* m_aim65;
+    // CPU cycles executed per timer tick. At 1 MHz this is ~50 ms of emulated time.
+    static constexpr int SLICE_CYCLES = 50000;
+
+    Aim65*    m_aim65;
+    QTimer*   m_timer;
+    Keyboard* m_keyboard;
 };
 
 #endif /* AIM65PROXY_H */

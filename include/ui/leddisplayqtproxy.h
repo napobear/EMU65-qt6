@@ -38,9 +38,11 @@ public:
 public slots:
 signals:
     /**
-     * Refreshes the QML GUI LED.
+     * Emitted with a snapshot of the current display text.
+     * Carrying the value avoids a data race: the worker captures the string at
+     * emit time; QML uses the parameter directly without calling GetLedDisplay().
      */
-    void displayDigitChanged();
+    void displayDigitChanged(const QString& text);
 private:
     /**
      * Character shown where the cursor is lit. The hardware turns all 16

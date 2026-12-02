@@ -194,8 +194,8 @@ ApplicationWindow {
 
                 Connections {
                     target: ledDisplay
-                    function onDisplayDigitChanged() {
-                        ledScreen.text = ledDisplay.GetLedDisplay()
+                    function onDisplayDigitChanged(text) {
+                        ledScreen.text = text
                     }
                 }
             }

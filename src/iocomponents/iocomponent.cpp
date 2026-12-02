@@ -87,15 +87,17 @@ byte IOComponent::GetRegisterValue(word address)
 
 void IOComponent::SetRegister(word address, byte value)
 {
-    // TODO -- Input verification.
-    // if (this->IsGoodValue(value))
-    this->m_registers[address] = value;
-    this->UpdateDebugStatus(address);
+    m_registers[address] = value;
+#ifdef EMU65_DEBUG
+    UpdateDebugStatus(address);
+#endif
 }
 
 void IOComponent::UpdateDebugStatus(word address)
 {
+#ifdef EMU65_DEBUG
     AimInspector::GetInstance()->UpdateComponentStatus(this->DumpMemory(address));
+#endif
 }
 
 std::string IOComponent::DumpMemory()

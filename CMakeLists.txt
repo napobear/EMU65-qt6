@@ -51,6 +51,7 @@ target_include_directories(EMU65 PRIVATE
 )
 
 target_compile_options(EMU65 PRIVATE -Wall -Wextra)
+target_compile_definitions(EMU65 PRIVATE EXEC6502)
 
 # QML files are loaded from the filesystem at runtime (CWD/qml/EMU65/).
 # Step 2 of the porting plan will migrate these to qt_add_qml_module

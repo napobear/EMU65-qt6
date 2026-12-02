@@ -75,7 +75,7 @@ void LedDisplayProxy::triggerDisplayDigitChanged(std::pair<int,int> displayDigit
     }
 
     this->SetLedDisplayChar(displayDigitPair, data);
-    emit displayDigitChanged();
+    emit displayDigitChanged(GetLedDisplay());
 }
 
 void LedDisplayProxy::triggerDisplayCursorChanged(int display, byte columnMask)
@@ -86,5 +86,5 @@ void LedDisplayProxy::triggerDisplayCursorChanged(int display, byte columnMask)
     }
 
     this->m_ledCursors[display] = columnMask;
-    emit displayDigitChanged();
+    emit displayDigitChanged(GetLedDisplay());
 }
