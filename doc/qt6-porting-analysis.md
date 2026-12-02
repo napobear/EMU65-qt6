@@ -223,8 +223,15 @@ Last updated: 2026-12-02 (§5 step 2 done).
   - `KeyboardProxy` and `LedDisplayProxy` were leaked local `new` expressions in `aim65.cpp`; now stored as `m_keyboardProxy`/`m_ledProxy` members of `Aim65`, deleted in `~Aim65`.
   - `nullptr` and `override` applied to `Aim65Proxy` and `KeyboardProxy` headers.
   - Builds clean; runtime behaviour unchanged (cross-thread `AimInspector` crash is §5 step 4).
-- [ ] §5 step 4: Threading rewrite (worker + atomic halt, queued commands, data snapshots, clean shutdown).
+- [x] §5 step 4: Threading rewrite.
+  - T1/T2: `Run6502()` (infinite loop) replaced by `QTimer`-driven timed slices via `Exec6502(50000)`. `EXEC6502` defined in both build files. `Aim65Proxy::Start()` starts a zero-interval QTimer; each tick calls `Cpu::ExecuteOpcode(SLICE_CYCLES)`. Worker event loop runs between ticks, enabling queued delivery of commands. `Stop()` calls `thread()->quit()`; `main()` calls `aimThread.wait()` for clean shutdown.
+  - T3: `Cpu::m_halt` → `std::atomic<bool>`.
+  - T4: `Aim65Proxy::SetResetButton()` (GUI thread) dispatches `Reset()`/`Stop()` to worker via `QMetaObject::invokeMethod(..., Qt::QueuedConnection)`.
+  - T5: `displayDigitChanged` signal carries a `QString` snapshot; QML uses the parameter directly, removing the cross-thread read of `m_ledDisplays`.
+  - T6: `IOComponent::UpdateDebugStatus` and its call in `SetRegister` gated behind `EMU65_DEBUG`. `AimInspector::GetInstance()` called from `main()` before the worker thread starts (GUI-thread affinity).
+  - T7: `KeyboardProxy::SetPressedKey()` emits `keyPressed(char)` signal; `Aim65Proxy::deliverKey()` (worker thread) calls `Keyboard::onKeyPressed()`. `KeyboardProxy::GetKeyboard()` accessor added. `m_pressedKey` initialised to `'\0'`.
+  - Runtime: app runs the full 5-second test window with zero error output (previous crash from AimInspector cross-thread signal is gone).
 - [ ] §5 step 5: Emulation fixes (unmapped reads → 0xFF, printer buffer, O(1) address decode, remove hot-path file logging).
 - [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
 
-Resume point: §5 steps 1–3 done. Next: §5 step 4 (threading rewrite). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
+Resume point: §5 steps 1–4 done. Next: §5 step 5 (emulation fixes). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
