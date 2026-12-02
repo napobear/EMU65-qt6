@@ -103,12 +103,12 @@ std::string IOComponent::DumpMemory()
     std::string memoryDump = "";
     char S[128];
 
-    sprintf(S, "\n");
+    snprintf(S, sizeof(S), "\n");
     memoryDump += S;
     for(auto kvp : this->m_registers)
     {
-        sprintf(S, "%04X: %02X | %c\n",std::get<0>(kvp), std::get<1>(kvp), isprint(static_cast<int>(std::get<1>(kvp)))? static_cast<int>(std::get<1>(kvp)):'.');
-      memoryDump += S;
+        snprintf(S, sizeof(S), "%04X: %02X | %c\n",std::get<0>(kvp), std::get<1>(kvp), isprint(static_cast<int>(std::get<1>(kvp)))? static_cast<int>(std::get<1>(kvp)):'.');
+        memoryDump += S;
     }
 
     return memoryDump;
@@ -120,14 +120,14 @@ std::string IOComponent::DumpMemory(word address)
     const int range = 16;
     char S[128];
 
-    sprintf(S, "\n");
+    snprintf(S, sizeof(S), "\n");
     memoryDump += S;
     for(int i = (address - range >= this->GetAddressRange()[0] ? address - range : address);
         i <= (address + range) && i <= this->GetAddressRange()[this->GetAddressRange().size() - 1];
         ++i)
     {
-        sprintf(S, "%04X: %02X | %c\n",i, this->m_registers[i], isprint(static_cast<int>(this->m_registers[i]))? static_cast<int>(this->m_registers[i]):'.');
-      memoryDump += S;
+        snprintf(S, sizeof(S), "%04X: %02X | %c\n",i, this->m_registers[i], isprint(static_cast<int>(this->m_registers[i]))? static_cast<int>(this->m_registers[i]):'.');
+        memoryDump += S;
     }
 
     return memoryDump;

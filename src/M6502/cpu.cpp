@@ -82,32 +82,26 @@ std::string Cpu::GetCpuDebugData()
     int J;
     std::string dbgOutput = "";
 
-    sprintf(S, "A:%02X  P:%02X  X:%02X  Y:%02X  S:%04X  PC:%04X  Flags:[",
-            m_cpu.A,m_cpu.P,m_cpu.X,m_cpu.Y,m_cpu.S+0x0100,m_cpu.PC.W);
+    snprintf(S, stringBufferSize, "A:%02X  P:%02X  X:%02X  Y:%02X  S:%04X  PC:%04X  Flags:[",
+             m_cpu.A,m_cpu.P,m_cpu.X,m_cpu.Y,m_cpu.S+0x0100,m_cpu.PC.W);
     dbgOutput += S;
 
     for(J=0,F=m_cpu.P;J<8;J++,F<<=1)
     {
-        S[stringBufferSize];
-        sprintf(S, "%c",F&0x80? FA[J]:'.');
+        snprintf(S, stringBufferSize, "%c",F&0x80? FA[J]:'.');
         dbgOutput += S;
     }
 
-    S[stringBufferSize];
-    sprintf(S, "]\n");
+    snprintf(S, stringBufferSize, "]\n");
     dbgOutput += S;
 
-    sprintf
-            (
-                S,
-                "AT PC: [%02X]   AT SP: [%02X %02X %02X]\n",
-                Read(m_cpu.PC.W),
-                Read(0x0100+(byte)(m_cpu.S+1)),
-                Read(0x0100+(byte)(m_cpu.S+2)),
-                Read(0x0100+(byte)(m_cpu.S+3))
-                );
+    snprintf(S, stringBufferSize,
+             "AT PC: [%02X]   AT SP: [%02X %02X %02X]\n",
+             Read(m_cpu.PC.W),
+             Read(0x0100+(byte)(m_cpu.S+1)),
+             Read(0x0100+(byte)(m_cpu.S+2)),
+             Read(0x0100+(byte)(m_cpu.S+3)));
     dbgOutput += S;
-    S[stringBufferSize];
 
     return dbgOutput;
 }
