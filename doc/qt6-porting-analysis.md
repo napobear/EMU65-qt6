@@ -192,17 +192,17 @@ Conclusion: none of the 3 "high" findings is a real defect. The most significant
 
 ## 7. Status and next steps
 
-Last updated: 2026-12-02 (LED decode rewrite, not yet compiled).
+Last updated: 2026-12-02 (Groups D and E done).
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
 - [x] Group A: `Debug.c` — removed all three `#ifdef INES` blocks (NES include, help entries, P/R/S cases). Files kept for future AIM-65 debugger work; `ConDebug.c` unchanged (no NES code).
 - [x] Group C (partial): `cpu.cpp` — zero-initialised `m_cpu`, set `IPeriod = 1000`, added `Reset6502()` call in `Run()` before `Run6502()`.
-- [x] LED protocol verified against the AIM 65 User's Guide §7.2.7 (schematic + tables, transcribed in `doc/hardware/led-display.md`), the official monitor listing (`OUTDD1` at `$EF7B`) and `LED Tracing.txt`. Verdict and full specification in §4.4. No code changed yet.
-- [x] Group C: `leddisplay.cpp` / `leddisplayqtproxy.*` decode path rewritten per §4.4 — digit `(~RA) & 0x03`, device from the cleared bit of `(~RA) & 0x7C`, latch on `W/` low, character `RB & 0x7F`, cursor as a non-destructive per-digit overlay, dead debug file I/O and the superseded commented-out `SetRegister` removed. **Not compiled yet**: the machine this was written on has no Qt6 (`qmake6` absent, no `/usr/lib64/qt6`). The decode arithmetic was checked with a standalone program driven by the exact `OUTDD1` byte sequence (one latch per character, correct device/column for all 20 positions, cursor non-destructive, `  ROCKWELL AIM 65   ` rendering back identical), but the real classes have not been through a compiler.
+- [x] LED protocol verified against the AIM 65 User's Guide §7.2.7 (schematic + tables, transcribed in `doc/hardware/led-display.md`), the official monitor listing (`OUTDD1` at `$EF7B`) and `LED Tracing.txt`. Verdict and full specification in §4.4.
+- [x] Group C: `leddisplay.cpp` / `leddisplayqtproxy.*` decode path rewritten per §4.4 — digit `(~RA) & 0x03`, device from the cleared bit of `(~RA) & 0x7C`, latch on `W/` low, character `RB & 0x7F`, cursor as a non-destructive per-digit overlay, dead debug file I/O and the superseded commented-out `SetRegister` removed. **Compiled and confirmed** on Qt 6.12.0 / GCC; zero errors, only pre-existing warnings (`-Wregister` in Marat's core, `-Wunused-parameter` in `UpdateDebugStatus`, sign-comparison in `iobus.cpp`). Runtime test: `QtQuick.Controls 1.0` load failure is the only error — the expected Q1 blocker, nothing new from the LED rewrite.
 - [ ] PIA direction registers: model `CRA`/`CRB` bit 2 so `$AC00`/`$AC02` writes reach DDRA/DDRB at reset instead of the data registers (§4.4, last rows). Kept separate on purpose: it touches `IOComponent`, not just `LedDisplay`. Harmless to defer — under the corrected decode the reset-time `$FF` leaves `W/` high, so it no longer latches anything.
-- [ ] Group D: `snprintf` hardening (cpu.cpp, iocomponent.cpp, leddisplay.cpp), remove dead `S[128]` statements and dead file I/O in `OutputCursor()`.
-- [ ] Group E: `explicit`/`override`/`nullptr`/const-ref/init-list (cpuchannel.h, imageloader.h, aim65controller.h/cpp, leddisplayqtproxy.h, fileprinter.h/cpp). F left untouched.
+- [x] Group D: `snprintf` hardening in `cpu.cpp` (4 calls, 3 dead `S[stringBufferSize];` statements removed) and `iocomponent.cpp` (4 calls). `leddisplay.cpp` and `OutputCursor()` already clean from Group C.
+- [x] Group E: `explicit`/`override`/`nullptr`/const-ref/init-list — `cpuchannel.h` (`explicit`, `override` on destructor/Read/Write); `imageloader.h` (`explicit`); `aim65controller.h` (`explicit`, `nullptr`); `aim65controller.cpp` (initializer list, SIGNAL/SLOT → PMF connect); `leddisplayqtproxy.h` (`nullptr`, `override` on destructor/RegisterProxy); `fileprinter.h/cpp` (`const std::string &`). Builds clean.
 - [ ] Then follow the porting plan in §5, starting from step 1 (repository hygiene + CMake).
 
-Resume point: on a machine with Qt6, build and run the LED rewrite (expect `  ROCKWELL AIM 65` on the display once the QML is ported), then continue with groups D and E.
+Resume point: Groups D and E are done; next is §5 step 1 (repository hygiene + CMake). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dir: `/tmp/emu65build6`; run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).

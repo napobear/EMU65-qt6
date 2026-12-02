@@ -18,14 +18,14 @@ public:
      * @param numDisplays Number of displays the panel contains.
      * @param numDisplayChars Number of chars a single display can contain.
      */
-    explicit LedDisplayProxy(int numDisplays, int numDisplayChars, QObject *parent = 0);
-    virtual ~LedDisplayProxy();
+    explicit LedDisplayProxy(int numDisplays, int numDisplayChars, QObject *parent = nullptr);
+    ~LedDisplayProxy() override;
     /**
      * Called from LedDisplay to notify a digit in the display changed so
      * the GUI LED mapped digit must be refreshed.
      */
     Q_INVOKABLE QString GetLedDisplay();
-    virtual void RegisterProxy();
+    void RegisterProxy() override;
     void triggerDisplayDigitChanged(std::pair<int,int> displayDigitPair, byte data);
     /**
      * Sets the cursor overlay of one display. Bit n of \a columnMask lights the
