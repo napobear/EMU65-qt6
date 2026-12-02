@@ -8,6 +8,95 @@ EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` 
 
 `doc/hardware/` holds transcriptions of the manufacturer's documentation (AIM 65 User's Guide, schematics). Treat it as the authority on how the hardware behaves, above any comment in `src/`: several of those comments have been shown to be wrong. The user also has the official AIM-65 monitor source listing (ca65 format) and can provide it on request; it is not in the repo.
 
+## Git workflow
+
+Model: GitHub Flow. `main` is always deployable. All work happens on short-lived
+branches and reaches `main` only through a Pull Request.
+
+### Hard rules
+- NEVER commit or push directly to `main`.
+- NEVER use `git push --force`. On your own branch, after a rebase, use
+  `git push --force-with-lease`, and only after asking.
+- NEVER rewrite history on a branch someone else is using.
+- NEVER merge a PR, delete a remote branch, or create a tag unless explicitly asked.
+- NEVER commit secrets, `.env` files, connection strings, database dumps or
+  personal data.
+
+### Branch naming
+Format: `<type>/<ticket>-<area>-<short-description>`
+
+| type       | use for                                         |
+|------------|-------------------------------------------------|
+| `feature`  | new functionality                               |
+| `fix`      | non-urgent bug fix                              |
+| `hotfix`   | urgent fix to production                        |
+| `refactor` | restructuring with no behavior change           |
+| `docs`     | documentation only                              |
+| `chore`    | tooling, config, dependencies, maintenance      |
+| `spike`    | throwaway experiment, never merged as is        |
+
+| area    | content                                |
+|---------|----------------------------------------|
+| `resys` | ReSys views and reports                |
+| `arx`   | ARXivar workflows                      |
+| `hql`   | HQL queries not tied to a ReSys view   |
+| `db`    | PostgreSQL schema, views, functions    |
+| `repo`  | cross-cutting or repository-level work |
+
+- `<ticket>`: ticket or issue number. If there is none, omit it. Never invent one.
+- `<short-description>`: English, lowercase, kebab-case, 2-5 words, ASCII only.
+- Keep the whole name under 60 characters.
+- One branch = one topic.
+
+Good:
+- `feature/142-resys-tenant-balance-view`
+- `fix/157-arx-approval-step-timeout`
+- `hotfix/163-db-invoice-view-duplicates`
+- `chore/repo-update-gitignore`
+
+Bad: `test`, `roberto-branch`, `feature/new`, `fix/Bug_Query`
+
+### Starting work
+1. Run `git status`. If there are uncommitted changes, stop and ask.
+2. `git switch main && git pull --ff-only`
+3. Propose the branch name, then `git switch -c <branch>`.
+
+If the current branch does not match the requested task, say so before editing.
+
+### Commits
+Use Conventional Commits: `<type>(<area>): <summary>`
+
+- Types: `feat`, `fix`, `refactor`, `docs`, `chore`, `test`, `perf`.
+- Summary: imperative mood, lowercase, no trailing period, max 72 characters.
+- Small, atomic commits. Stage files explicitly; avoid `git add -A`.
+- Add a body when the reason for the change is not obvious.
+- Example: `fix(db): remove duplicate rows from invoice view`
+
+### Keeping a branch up to date
+- Before opening a PR: `git fetch origin && git rebase origin/main`.
+- If the branch is shared, merge `origin/main` instead of rebasing.
+- On conflicts you cannot resolve with certainty, stop and ask.
+
+### Pull Requests
+- Review `git diff origin/main...HEAD` before opening the PR.
+- Title follows the Conventional Commits format.
+- Description must include: what changed, why, how it was tested, how to roll back.
+- Link the ticket. Open as draft if the work is incomplete.
+- Merge strategy: squash and merge. Delete the branch after merge.
+- Do not reuse a merged branch; start a new one from `main`.
+
+### Database, ReSys and ARXivar changes
+- Every PostgreSQL change is a versioned script with its rollback script.
+- NEVER run DDL or DML against a production database.
+- State in the PR which environment the change was tested on.
+- For exported ReSys or ARXivar definitions, do not hand-edit generated files
+  unless asked. Commit the export together with a short description of the change.
+- List any manual deployment steps in the PR description.
+
+### Releases and hotfixes
+- Production releases are tagged on `main` as `vYYYY.MM.DD` (add `.N` if needed).
+- A hotfix branches from `main` and follows the normal PR process.
+
 ## Working rules
 
 - All produced material (code, comments, docs, commit messages) is in English. Chat with the user in Italian.
