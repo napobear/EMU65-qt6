@@ -113,12 +113,51 @@ Use one clear owner: `Aim65` owns the components (by value or `unique_ptr`), cha
 | E3 | `iobus.cpp:52-59`, `printer.cpp:31-43` | Non-void functions with paths that return nothing → UB (`-Wreturn-type`) |
 | E4 | `printer.cpp:54-62` | `bufferContents` is read uninitialised, and the condition is inverted (reads only when garbage > 0) |
 | E5 | `cpu.h:102`, `aim65proxy.cpp:21` | `M6502 m_cpu` is never zero-initialised and `Reset6502()` is not called before `Run6502()` (commented out). `PC`, `IPeriod`, `ICount` and `Trap` start as garbage. `IPeriod` is never set |
-| E6 | `leddisplay.cpp:269` | `digitOffset = RA << 6` (should extract A0/A1: `RA & 0x03`); `GetCursorTargetDisplaysFromAddrRegister` uses `RA >> 6`, which is also wrong. The magic return value `5` is used as an "invalid" sentinel for an address |
+| E6 | `leddisplay.cpp` (whole decode path) | Every stage of the LED write path is wrong: digit address, chip-select polarity, write-strobe polarity and timing, character data, cursor. Verified against the hardware documentation and written up separately in **§4.4** |
 | E7 | `aiminspector.cpp:87` | `SetPrinterStatus` writes `m_ledStatus` |
 | E8 | `keyboardqtproxy.h:29` | `m_pressedKey` is uninitialised |
 | E9 | `iobus.cpp:61-107`, `iochannel.cpp:38-51` | Every CPU memory access linearly scans every channel's address vector, and copies a `shared_ptr` per channel (atomic refcount). This is O(channels × range) per access: tens of thousands of comparisons per opcode. A 64 KiB lookup table of channel pointers would be O(1) |
 | E10 | `leddisplay.cpp:193-198, 221-225`, `cpu.cpp:54` | Opens/appends a log file (`leddbglog.txt`, tracked in git; `var/log/dbgoutput.log`) for every displayed character, on the CPU thread |
 | E11 | `aim65.cpp:32`, `fileprinter.cpp:3`, `audiotape.cpp:27`, `main.cpp:16-17` | All paths are relative to the CWD (`res/rom/AIMMON11.BIN`, `qml/EMU65/main.qml`) or to an assumed build directory (`../../res/printer.txt`). If the ROM is missing, `ImageContents()` returns `nullptr` and the `IOComponent` constructor dereferences it |
+
+### 4.4 LED display (E6 in detail)
+
+Three independent sources agree on the protocol, and all three contradict `src/iocomponents/leddisplay.cpp`:
+
+1. *AIM 65 User's Guide* §7.2.7, Figure 7-9 (schematic) and Tables 7-5 to 7-7, transcribed in `doc/hardware/led-display.md`.
+2. The official AIM-65 monitor listing, routine `OUTDD1` at `$EF7B`, whose own comments state the protocol (`PA=W,CE ,A0 A1 (6520)`, `AND #03 ;IN THAT CHIP`, `EOR #$FF ;W=1 , CE=0 & A1,A0`, `EOR #$80 ;SET W=0`, `ORA #$7C ;SET CE=1`, `ORA #$80 ;NO CURSOR`).
+3. The capture in `LED Tracing.txt`, whose `BC → 3C → 7C → FF` sequence matches `OUTDD1` instruction by instruction.
+
+#### The hardware protocol
+
+Port A (`RA`, `$AC00`) carries, **all complemented** because `OUTDD1` ends with `EOR #$FF`: `A0` = bit 0, `A1` = bit 1, `CE1/`–`CE5/` (DS1–DS5) = bits 2–6, `W/` = bit 7. Port B (`RB`, `$AC02`) carries `D0`–`D6` = bits 0–6 and `CU/` = bit 7. `CE/`, `W/` and `CU/` are all active low.
+
+A character write is a four-step sequence on `RA` with the data byte written to `RB` in the middle. For character position 19 it is exactly: `BC` (address + chip selected, `W/` still high), `RB` ← character, `3C` (`W/` low → **this is the latch**), `7C` (`CE/` released), `FF` (idle).
+
+Because of the complement, decoding is clearest on `inv = (byte)~RA`: digit = `inv & 0x03`, selected chip = the single set bit in `inv & 0x7C`, latch = `inv & 0x80`.
+
+Digit numbering: `A1A0 = 00` is the **rightmost** digit of a device, `11` the leftmost (Table 7-7). The monitor's pre-complement index `k = position & 3` therefore runs left to right, which is what the listing's `;CHR 00-03 ENA BY $AC04-AC07` means. Position 0 of the 20-character line is the leftmost, on DS1.
+
+#### What the code gets wrong
+
+| Stage | Current code | Correct |
+|---|---|---|
+| Digit address | `RA << 6` (`GetTargetDisplayFromAddrRegister`), `RA >> 6` (`GetCursorTargetDisplaysFromAddrRegister`) | `(~RA) & 0x03` |
+| Chip select | `switch (RA & DISPLAY_MASK)` expects exactly one bit **set** | The selected chip's bit is **clear**: decode `(~RA) & 0x7C`. As written, a real write (`RA = 0x3C`) matches no `case`, falls to `default` and returns the sentinel `5`, so the character branch never runs |
+| Write strobe | `if ((value & RA_W) > 0)` latches when bit 7 is **high** | Latch when bit 7 is **low**, and only then. Triggering on bit 7 high fires on the `BC` write, which precedes the `RB` write, so it would capture the *previous* character |
+| Character data | `cleanChar = reg >> 1` | `reg & 0x7F`. The device shows `$20`–`$5F` only (Table 7-6) |
+| Cursor detect | `CursorEnabled()` requires `RB & 0x80` set | Inverted: `CU/` set means **no cursor** (`ORA #$80 ;NO CURSOR` before every character). This is why `CursorEnabled()` is true on every character write and `OutputCursor()` always wins |
+| Cursor semantics | `OutputCursor()` uses the address lines and writes `'*'` into the character buffer | With `CU/` low the address lines are **DON'T CARE**; `D3`–`D0` enable the cursor in digits 3–0 respectively. The cursor is a non-destructive overlay of all 16 segments: "upon removal the last stored displayed character is restored" |
+| PIA registers | `$AC00`/`$AC02` always treated as data registers | `CRA`/`CRB` bit 2 selects data register vs. data direction register. At reset (`$E0FE`) the monitor writes `CRA=CRB=0`, then `$FF` to `$AC00`/`$AC02` as **DDRA/DDRB**, then `CRA=CRB=$04`. That `$FF` is currently misread as display data |
+| Comment block | `0xAC04 - DISP 1 DIG 0 CH 4` … `0xAC07 - DISP 1 DIG 3 CH 1` | Mirrored. The listing maps `$AC04+k` to `CHR k` left to right. `DISPLAY_MASK`'s `// 0x3E` is also wrong: it is `0x7C` |
+
+#### Evidence that the character path is dead
+
+`leddbglog.txt` (tracked, 196477 lines) contains **196477 blank lines and zero `EFF ADDRESS` lines**. `EFF ADDRESS` is logged only inside the character branch of `SetRegister`; the blank lines come from `OutputCursor()`, which builds a string with `sprintf` and then writes only `std::endl` (see §6). So at runtime the cursor branch ran every single time and the character branch never ran once — exactly what the inverted `CU/` and `CE/` polarities predict.
+
+#### Consequence for the fix
+
+Correcting the digit mask alone changes nothing visible. The whole decode path has to be rewritten together, and the cursor has to become a per-digit overlay flag rather than a character.
 
 ## 5. Suggested porting plan (for approval)
 
@@ -126,7 +165,7 @@ Use one clear owner: `Aim65` owns the components (by value or `unique_ptr`), cha
 2. **QML to Controls 2**: imports, `ApplicationWindow`/`MenuBar`, `Connections` functions, `Keys.onPressed` arrow function, `event.text` for keys, fix anchors. Single engine, context objects set before `load()`, or `QML_ELEMENT`/`QML_SINGLETON`.
 3. **Ownership**: remove every `shared_ptr(this)` / `shared_ptr(raw)` double ownership; one owner per object.
 4. **Threading**: worker + sliced execution, atomic halt flag, queued commands in, data snapshots out, clean shutdown.
-5. **Emulation fixes**: unmapped reads → `0xFF` (no throw), Reset before Run, `IPeriod`, LED decode, printer buffer, O(1) address decode, remove hot-path file logging (or gate it on `EMU65_DEBUG`).
+5. **Emulation fixes**: unmapped reads → `0xFF` (no throw), Reset before Run, `IPeriod`, the whole LED decode path (§4.4), printer buffer, O(1) address decode, remove hot-path file logging (or gate it on `EMU65_DEBUG`).
 6. **C++17 cleanup**: `register`, `nullptr`, PMF `connect`, warning-free build with `-Wall -Wextra`.
 
 Steps 1–2 make the app run on Qt6. Steps 3–4 make it stable. Step 5 makes it emulate correctly.
@@ -139,7 +178,7 @@ Scan: commit `0d9540f` (`master`), 2026-12-01 20:53 UTC, tools `semgrep:cpp`, `s
 |---|---|---|---|---|
 | A. Dead code | 29 | All findings in `src/M6502/Debug.c` (20) and `src/M6502/ConDebug.c` (9), including 2 of the 3 "high" (`uninitvar J/F`, Debug.c:155) | Neither file is in `EMU65.pro`. Neither can compile: they include `NES.h` / `Console.h`, which do not exist, and reference `SRAM`, `VPage`, `SPRITES16` from another Fayzullin emulator. `J`/`F` are passed by value and overwritten immediately in `ShowCpuStatus`, so they are harmless | Delete both files (do not fix) |
 | B. Scanner configuration | 1 | `cppcheck.unknownMacro`, `include/debug/aiminspector.h:20` (third "high") | cppcheck does not know `Q_PROPERTY` | Run cppcheck with `--library=qt`; not a bug |
-| C. Real bugs | 6 | `uninitMemberVarPrivate Cpu::m_cpu` (cpu.cpp:6); `unreadVariable displayPosition` (leddisplay.cpp:277–293, ×5) | `m_cpu` uninitialised = §4.3 E5 (**high priority** in practice). `displayPosition` is a symptom of the LED digit decode bug §4.3 E6 | Fix: zero-initialise `M6502`, set `IPeriod`, `Reset6502()` before `Run6502()`; rewrite `GetTargetDisplayFromAddrRegister` |
+| C. Real bugs | 6 | `uninitMemberVarPrivate Cpu::m_cpu` (cpu.cpp:6); `unreadVariable displayPosition` (leddisplay.cpp:277–293, ×5) | `m_cpu` uninitialised = §4.3 E5 (**high priority** in practice). `displayPosition` is a symptom of the LED decode bug §4.3 E6, detailed in §4.4 | Fix: zero-initialise `M6502`, set `IPeriod`, `Reset6502()` before `Run6502()`; rewrite the LED decode path per §4.4 |
 | D. `sprintf` in compiled code | 10 | cpu.cpp:82, 89, 94, 97; iocomponent.cpp:106, 110, 123, 129; leddisplay.cpp:195, 223 | No overflow is possible with the current formats: maximum output is about 55/128, 14/128 and 50/64 bytes | Hardening: `snprintf` or `std::string`/`QString::asprintf` |
 | E. Style | 8 | `noExplicitConstructor` (cpuchannel.h:17, imageloader.h:18, aim65controller.h:13); `missingOverride` (cpuchannel.h:31, 35; leddisplayqtproxy.h:28); `passedByValue` (fileprinter.cpp:13); `useInitializationList` (aim65controller.cpp:6) | Valid. `override` is also missing in many classes the scanner did not list (IOChannel, KeyboardProxy, Aim65Proxy, LedDisplay, Printer, Keyboard...). `Aim65Controller` is slated for removal | C++17 cleanup phase |
 | F. Third-party core style | 2 | `clarifyCalculation`, `include/M6502/Codes.h:106–107` | `Rg&R->A? 0:Z_FLAG` parses as `(Rg&R->A)?0:Z_FLAG`, which is correct BIT semantics | Leave as is, or add parentheses (Fayzullin core: minimal changes) |
@@ -153,15 +192,16 @@ Conclusion: none of the 3 "high" findings is a real defect. The most significant
 
 ## 7. Status and next steps
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-02 (LED protocol verification).
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
 - [x] Group A: `Debug.c` — removed all three `#ifdef INES` blocks (NES include, help entries, P/R/S cases). Files kept for future AIM-65 debugger work; `ConDebug.c` unchanged (no NES code).
 - [x] Group C (partial): `cpu.cpp` — zero-initialised `m_cpu`, set `IPeriod = 1000`, added `Reset6502()` call in `Run()` before `Run6502()`.
-- [ ] Group C (pending): `leddisplay.cpp` LED digit offset decode (`GetTargetDisplayFromAddrRegister` / `GetCursorTargetDisplaysFromAddrRegister`) — user wants to verify AIM-65 6520 PIA datasheet before changing.
+- [x] LED protocol verified against the AIM 65 User's Guide §7.2.7 (schematic + tables, transcribed in `doc/hardware/led-display.md`), the official monitor listing (`OUTDD1` at `$EF7B`) and `LED Tracing.txt`. Verdict and full specification in §4.4. No code changed yet.
+- [ ] Group C (pending): rewrite the `leddisplay.cpp` decode path as one change, per §4.4 — digit `(~RA) & 0x03`, chip select from the cleared bit of `(~RA) & 0x7C`, latch on `W/` low after the `RB` write, character `RB & 0x7F`, cursor as a per-digit non-destructive overlay with the address lines ignored. Also model `CRA`/`CRB` bit 2 (DDR vs data register) so the reset-time `$FF` is not taken as display data, and fix the mirrored `$AC04..$AC43` comment block.
 - [ ] Group D: `snprintf` hardening (cpu.cpp, iocomponent.cpp, leddisplay.cpp), remove dead `S[128]` statements and dead file I/O in `OutputCursor()`.
 - [ ] Group E: `explicit`/`override`/`nullptr`/const-ref/init-list (cpuchannel.h, imageloader.h, aim65controller.h/cpp, leddisplayqtproxy.h, fileprinter.h/cpp). F left untouched.
 - [ ] Then follow the porting plan in §5, starting from step 1 (repository hygiene + CMake).
 
-Resume point: verify 6520 PIA A0/A1 digit-select encoding against the AIM-65 schematic, then decide whether `RA & 0x03` or the current shift is correct for `digitOffset` in `leddisplay.cpp`.
+Resume point: implement the `leddisplay.cpp` rewrite specified in §4.4, then continue with groups D and E.
