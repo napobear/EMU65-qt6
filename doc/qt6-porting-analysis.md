@@ -192,7 +192,7 @@ Conclusion: none of the 3 "high" findings is a real defect. The most significant
 
 ## 7. Status and next steps
 
-Last updated: 2026-12-02 (Groups D and E done).
+Last updated: 2026-12-02 (§5 step 1 done).
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
@@ -203,6 +203,14 @@ Last updated: 2026-12-02 (Groups D and E done).
 - [ ] PIA direction registers: model `CRA`/`CRB` bit 2 so `$AC00`/`$AC02` writes reach DDRA/DDRB at reset instead of the data registers (§4.4, last rows). Kept separate on purpose: it touches `IOComponent`, not just `LedDisplay`. Harmless to defer — under the corrected decode the reset-time `$FF` leaves `W/` high, so it no longer latches anything.
 - [x] Group D: `snprintf` hardening in `cpu.cpp` (4 calls, 3 dead `S[stringBufferSize];` statements removed) and `iocomponent.cpp` (4 calls). `leddisplay.cpp` and `OutputCursor()` already clean from Group C.
 - [x] Group E: `explicit`/`override`/`nullptr`/const-ref/init-list — `cpuchannel.h` (`explicit`, `override` on destructor/Read/Write); `imageloader.h` (`explicit`); `aim65controller.h` (`explicit`, `nullptr`); `aim65controller.cpp` (initializer list, SIGNAL/SLOT → PMF connect); `leddisplayqtproxy.h` (`nullptr`, `override` on destructor/RegisterProxy); `fileprinter.h/cpp` (`const std::string &`). Builds clean.
-- [ ] Then follow the porting plan in §5, starting from step 1 (repository hygiene + CMake).
+- [x] §5 step 1 (repository hygiene + CMake):
+  - `.gitignore` expanded; 393 tracked artifacts (build/, debug/, doc/html/, Makefile*, binaries, logs) removed from index.
+  - `qtquick2applicationviewer/` deleted; `EMU65.pro` updated (`QT += qml quick` explicit, c++14→c++17, no more `qtcAddDeployment`); broken include path in `aim65controller.h` fixed.
+  - `CMakeLists.txt` added (Qt6, C++17, AUTOMOC, `-Wall -Wextra`). Both qmake and CMake builds verified on Qt 6.12.0 — zero errors, same runtime output (Q1 QML blocker as expected). QML files still loaded from filesystem; `qt_add_qml_module` deferred to step 2.
+- [ ] §5 step 2: QML migration to Controls 2 (Q1–Q7). Single engine, context properties before `load()`, `ApplicationWindow`/`MenuBar`, `Connections` functions, `Keys.onPressed` arrow, `event.text`, fix anchors.
+- [ ] §5 step 3: Ownership fixes (remove `shared_ptr(this)`, one owner per object).
+- [ ] §5 step 4: Threading rewrite (worker + atomic halt, queued commands, data snapshots, clean shutdown).
+- [ ] §5 step 5: Emulation fixes (unmapped reads → 0xFF, printer buffer, O(1) address decode, remove hot-path file logging).
+- [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
 
-Resume point: Groups D and E are done; next is §5 step 1 (repository hygiene + CMake). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dir: `/tmp/emu65build6`; run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
+Resume point: §5 step 1 is done. Next: §5 step 2 (QML migration to Controls 2). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
