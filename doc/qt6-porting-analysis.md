@@ -153,11 +153,15 @@ Conclusion: none of the 3 "high" findings is a real defect. The most significant
 
 ## 7. Status and next steps
 
-Last updated: 2026-12-01.
+Last updated: 2026-12-02.
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
-- [ ] **Next:** fix the triaged findings in this order: A (delete `Debug.c`/`ConDebug.c`) → C (`m_cpu` initialisation + Reset, LED decode) → D (`snprintf`, remove the `S[128]` statements) → E (`explicit`/`override`/const ref). F is left untouched.
+- [x] Group A: `Debug.c` — removed all three `#ifdef INES` blocks (NES include, help entries, P/R/S cases). Files kept for future AIM-65 debugger work; `ConDebug.c` unchanged (no NES code).
+- [x] Group C (partial): `cpu.cpp` — zero-initialised `m_cpu`, set `IPeriod = 1000`, added `Reset6502()` call in `Run()` before `Run6502()`.
+- [ ] Group C (pending): `leddisplay.cpp` LED digit offset decode (`GetTargetDisplayFromAddrRegister` / `GetCursorTargetDisplaysFromAddrRegister`) — user wants to verify AIM-65 6520 PIA datasheet before changing.
+- [ ] Group D: `snprintf` hardening (cpu.cpp, iocomponent.cpp, leddisplay.cpp), remove dead `S[128]` statements and dead file I/O in `OutputCursor()`.
+- [ ] Group E: `explicit`/`override`/`nullptr`/const-ref/init-list (cpuchannel.h, imageloader.h, aim65controller.h/cpp, leddisplayqtproxy.h, fileprinter.h/cpp). F left untouched.
 - [ ] Then follow the porting plan in §5, starting from step 1 (repository hygiene + CMake).
 
-Each step needs the user's approval before code is changed.
+Resume point: verify 6520 PIA A0/A1 digit-select encoding against the AIM-65 schematic, then decide whether `RA & 0x03` or the current shift is correct for `digitOffset` in `leddisplay.cpp`.

@@ -6,6 +6,8 @@ Cpu* Cpu::pInstance = nullptr;
 Cpu::Cpu()
 {
     this->m_halt = true;
+    m_cpu = {};           // zero-initialise all fields (PC, flags, etc.)
+    m_cpu.IPeriod = 1000; // cycles between Loop6502() calls
 }
 
 Cpu::~Cpu()
@@ -25,6 +27,7 @@ Cpu* Cpu::GetInstance()
 void Cpu::Run()
 {
     this->m_halt = false;
+    Reset6502(&this->m_cpu); // load reset vector, initialise registers
     Run6502(&this->m_cpu);
 }
 
