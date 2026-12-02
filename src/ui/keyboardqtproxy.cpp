@@ -1,9 +1,8 @@
 #include "../../include/ui/keyboardqtproxy.h"
 
-KeyboardProxy::KeyboardProxy(Keyboard *keyboard, QObject *parent) : QObject(parent), UiProxy()
+KeyboardProxy::KeyboardProxy(Keyboard *keyboard, QObject *parent) : QObject(parent), UiProxy(), m_keyboard(keyboard)
 {
-    this->m_keyboard = std::shared_ptr<Keyboard>(keyboard);
-    this->RegisterProxy();
+    RegisterProxy();
 }
 
 KeyboardProxy::~KeyboardProxy()
@@ -12,7 +11,7 @@ KeyboardProxy::~KeyboardProxy()
 
 void KeyboardProxy::RegisterProxy()
 {
-    UiProxyCollection::GetInstance()->InsertKeyboardProxy(std::shared_ptr<KeyboardProxy>(this));
+    UiProxyCollection::GetInstance()->InsertKeyboardProxy(this);
 }
 
 char KeyboardProxy::GetPressedKey() const

@@ -22,16 +22,16 @@ class Aim65Proxy : public QObject, public UiProxy
                WRITE SetResetButton)
 
 public:
-    explicit Aim65Proxy(Aim65 *aim65, QObject *parent = 0);
-    virtual ~Aim65Proxy();
-    virtual void RegisterProxy();
+    explicit Aim65Proxy(Aim65 *aim65, QObject *parent = nullptr);
+    ~Aim65Proxy() override;
+    void RegisterProxy() override;
     bool GetResetButton() const;
 public slots:
     void SetResetButton(bool newState);
     void Start();
 signals:
 private:
-    std::shared_ptr<Aim65> m_aim65;
+    Aim65* m_aim65;
 };
 
 #endif /* AIM65PROXY_H */

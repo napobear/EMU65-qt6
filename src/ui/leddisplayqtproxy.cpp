@@ -29,7 +29,7 @@ LedDisplayProxy::~LedDisplayProxy()
 
 void LedDisplayProxy::RegisterProxy()
 {
-    UiProxyCollection::GetInstance()->InsertLedDisplayProxy(std::shared_ptr<LedDisplayProxy>(this));
+    UiProxyCollection::GetInstance()->InsertLedDisplayProxy(this);
 }
 
 QString LedDisplayProxy::GetLedDisplay()
