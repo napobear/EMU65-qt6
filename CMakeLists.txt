@@ -30,7 +30,6 @@ set(SOURCES
     src/iocomponents/keyboard.cpp
     src/iocomponents/printer.cpp
     src/iocomponents/audiotape.cpp
-    src/iocomponents/unmappedmemoryexception.cpp
     src/M6502/cpu.cpp
     src/M6502/M6502.cpp
     src/ui/uiproxy.cpp

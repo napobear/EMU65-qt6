@@ -28,7 +28,6 @@ SOURCES += src/main.cpp \
     src/iocomponents/keyboard.cpp \
     src/iocomponents/printer.cpp \
     src/iocomponents/audiotape.cpp \
-    src/iocomponents/unmappedmemoryexception.cpp \
     src/M6502/cpu.cpp \
     src/M6502/M6502.cpp \
     src/ui/uiproxy.cpp \
@@ -57,7 +56,6 @@ HEADERS += include/aim65.h \
     include/iocomponents/keyboard.h \
     include/iocomponents/printer.h \
     include/iocomponents/audiotape.h \
-    include/iocomponents/unmappedmemoryexception.h \
     include/M6502/cpu.h \
     include/M6502/M6502.h \
     include/ui/uiproxy.h \

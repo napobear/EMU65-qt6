@@ -49,13 +49,10 @@ void Aim65Proxy::Reset()
 
 void Aim65Proxy::runSlice()
 {
-    // Runs in worker thread on each timer tick.
-    // Catch UnmappedMemoryException from unmapped addresses (§5 step 5 will
-    // convert these to 0xFF reads instead of throws).
-    try {
-        Cpu::GetInstance()->ExecuteOpcode(SLICE_CYCLES);
-    } catch (...) {
-    }
+    // Runs in worker thread on each timer tick. Unmapped accesses now return
+    // 0xFF (see IOBus::Read) instead of throwing, so the slice no longer needs
+    // to guard against UnmappedMemoryException.
+    Cpu::GetInstance()->ExecuteOpcode(SLICE_CYCLES);
 }
 
 void Aim65Proxy::SetResetButton(bool newState)
