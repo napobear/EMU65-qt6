@@ -192,7 +192,7 @@ Conclusion: none of the 3 "high" findings is a real defect. The most significant
 
 ## 7. Status and next steps
 
-Last updated: 2026-12-02 (§5 step 2 done).
+Last updated: 2026-12-02 (§5 step 5 done).
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
@@ -231,7 +231,14 @@ Last updated: 2026-12-02 (§5 step 2 done).
   - T6: `IOComponent::UpdateDebugStatus` and its call in `SetRegister` gated behind `EMU65_DEBUG`. `AimInspector::GetInstance()` called from `main()` before the worker thread starts (GUI-thread affinity).
   - T7: `KeyboardProxy::SetPressedKey()` emits `keyPressed(char)` signal; `Aim65Proxy::deliverKey()` (worker thread) calls `Keyboard::onKeyPressed()`. `KeyboardProxy::GetKeyboard()` accessor added. `m_pressedKey` initialised to `'\0'`.
   - Runtime: app runs the full 5-second test window with zero error output (previous crash from AimInspector cross-thread signal is gone).
-- [ ] §5 step 5: Emulation fixes (unmapped reads → 0xFF, printer buffer, O(1) address decode, remove hot-path file logging).
+- [x] §5 step 5: Emulation fixes.
+  - E1/E2/E3: `IOBus::Read` returns `0xFF` for unmapped addresses and `GetIOChannel` returns `nullptr` instead of throwing. `UnmappedMemoryException` (header, source, build-file entries, the throw site and the defensive `catch` in `Aim65Proxy::runSlice`) removed. The dead `0xFF74` debug block in `GetIOChannel` dropped.
+  - E9: O(1) address decode. Added a mutable 64 KiB `std::array<IOChannel*, 0x10000>` lookup table on `IOBus`, rebuilt lazily (dirty flag set on attach/detach) off the hot path. The former linear scan with a per-channel `shared_ptr` copy is gone. PRDOT0 printer trap and first-attached-wins semantics preserved in `RebuildLut`.
+  - E4: `Printer::PrintBuffer` read `bufferContents` uninitialised and only fetched a byte when that garbage was non-zero, so the buffer was never read. Now reads all 20 IBUFM bytes unconditionally and passes the full length to `FilePrinter` (which already skips NUL slots). E3: the PRDOT0 branch of `Printer::GetRegisterValue` now returns RTS (`0x60`) instead of falling off the end.
+  - E7: `AimInspector::SetPrinterStatus` wrote `m_ledStatus`; now writes `m_printerStatus`.
+  - Already done in earlier work and re-confirmed: E5 (Reset/IPeriod, Group C), E6 (full LED decode, Group C), E8 (`m_pressedKey` init, step 4), E10 (hot-path file logging — `leddisplay.cpp` cleaned in Group C; `cpu.cpp` logging gated under `EMU65_DEBUG`; `fileprinter.cpp` runs only on a buffer flush, not per character).
+  - Both qmake and CMake builds clean on Qt 6.12.0 / GCC (only the pre-existing sign-compare in `DetachIOChannel` and unused-parameter in `Printer::UpdateDebugStatus` warnings). Runtime: full 5 s offscreen window, exit 124, zero output — no more SIGABRT from an unmapped boot-time access.
+- [ ] E11 (not in step 5 scope): CWD-relative resource paths and the unchecked `ImageContents()` nullptr in the `IOComponent` constructor. Deferred.
 - [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
 
-Resume point: §5 steps 1–4 done. Next: §5 step 5 (emulation fixes). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
+Resume point: §5 steps 1–5 done. Next: §5 step 6 (C++17 cleanup: `register` keyword in Marat's core, remaining `override`/PMF-connect, warning-free `-Wall -Wextra`, QML_ELEMENT/QML_SINGLETON registration). Open deferrals: PIA direction registers (CRA/CRB bit 2) and E11 (resource paths). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
