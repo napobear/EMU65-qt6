@@ -27,6 +27,14 @@ public:
     Q_INVOKABLE QString GetLedDisplay();
     virtual void RegisterProxy();
     void triggerDisplayDigitChanged(std::pair<int,int> displayDigitPair, byte data);
+    /**
+     * Sets the cursor overlay of one display. Bit n of \a columnMask lights the
+     * cursor in column n, counted from the left. The stored characters are not
+     * modified: clearing a bit brings the character back, as the hardware does.
+     * @param display Position of the display in the panel.
+     * @param columnMask One bit per column of the display.
+     */
+    void triggerDisplayCursorChanged(int display, byte columnMask);
 public slots:
 signals:
     /**
@@ -34,7 +42,19 @@ signals:
      */
     void displayDigitChanged();
 private:
+    /**
+     * Character shown where the cursor is lit. The hardware turns all 16
+     * segments on; the User's Guide writes it as (*) in Table 7-5.
+     */
+    static const char CURSOR_CHAR;
+    /**
+     * Bounds of the displayable figure set (User's Guide, Table 7-6).
+     */
+    static const byte FIRST_FIGURE;
+    static const byte LAST_FIGURE;
+
     std::vector< std::vector<byte> > m_ledDisplays;
+    std::vector<byte> m_ledCursors;
     int m_numDisplays;
     int m_numDisplayChars;
 
