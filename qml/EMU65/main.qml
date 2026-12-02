@@ -1,6 +1,6 @@
-import QtQuick 2.0
-import QtQuick.Controls 1.0
-import QtQuick.Window 2.0
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Window
 
 ApplicationWindow {
     visible: true
@@ -16,8 +16,7 @@ ApplicationWindow {
             }
             MenuItem {
                 text: qsTr("Reset")
-                /*onTriggered: aim65.resetButton = true*/
-                onTriggered: aim65Controller.Start()
+                onTriggered: aim65.resetButton = true
             }
             MenuItem {
                 text: qsTr("Toggle RUN/STEP Mode")
@@ -60,7 +59,7 @@ ApplicationWindow {
         height: 100
         x: 10
         y: 160
-        color: qsTr("transparent")
+        color: "transparent"
 
         Rectangle {
             id: rstRunKbRect
@@ -68,10 +67,10 @@ ApplicationWindow {
             height: 25
             anchors.top : switchPanel.top
             anchors.left: switchPanel.left
-            color: qsTr("black")
+            color: "black"
             Text {
                 text: qsTr("RESET")
-                color: qsTr("white")
+                color: "white"
                 anchors.top: rstRunKbRect.top
                 anchors.left: rstRunKbRect.left
                 anchors.topMargin: 5
@@ -80,7 +79,7 @@ ApplicationWindow {
 
             Text {
                 text: qsTr("RUN")
-                color: qsTr("white")
+                color: "white"
                 anchors.top: rstRunKbRect.top
                 anchors.horizontalCenter: rstRunKbRect.horizontalCenter
                 anchors.topMargin: 5
@@ -88,7 +87,7 @@ ApplicationWindow {
 
             Text {
                 text: qsTr("KB")
-                color: qsTr("white")
+                color: "white"
                 anchors.top: rstRunKbRect.top
                 anchors.right: rstRunKbRect.right
                 anchors.rightMargin: 30
@@ -103,20 +102,19 @@ ApplicationWindow {
             height: 25
             anchors.bottom : switchPanel.bottom
             anchors.right: switchPanel.right
-            color: qsTr("black")
+            color: "black"
             Text {
                 text: qsTr("STEP")
-                color: qsTr("white")
+                color: "white"
                 anchors.bottom: stepTtyRect.bottom
                 anchors.left: stepTtyRect.left
-                anchors.horizontalCenter: stepTtyRect.horizontalCenter
                 anchors.leftMargin: 15
                 anchors.bottomMargin: 5
             }
 
             Text {
                 text: qsTr("TTY")
-                color: qsTr("white")
+                color: "white"
                 anchors.bottom: stepTtyRect.bottom
                 anchors.right: stepTtyRect.right
                 anchors.rightMargin: 30
@@ -135,7 +133,7 @@ ApplicationWindow {
 
             MouseArea {
                 anchors.fill : parent
-                onClicked: /* aim65.resetButton = true */ aim65Controller.Start()
+                onClicked: aim65.resetButton = true
             }
         }
 
@@ -149,8 +147,6 @@ ApplicationWindow {
 
             MouseArea {
                 anchors.fill : parent
-                /*onPressed: parent.color = qsTr("white")
-                onReleased: parent.color = qsTr("black")*/
             }
         }
 
@@ -170,7 +166,7 @@ ApplicationWindow {
         height: 180
         anchors.left: switchPanel.right
         anchors.leftMargin: 20
-        color: qsTr("black")
+        color: "black"
         y: 50
 
         Rectangle {
@@ -181,19 +177,16 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.leftMargin: 10
             anchors.rightMargin: 10
-            anchors.horizontalCenter: parent.Center
             height: 80
             width: 520
-            border.color: qsTr("white")
+            border.color: "white"
             border.width: 2
-            color: qsTr("black")
+            color: "black"
 
             Text {
                 id: ledScreen
-                text: {
-                    qsTr(ledDisplay.GetLedDisplay())
-                }
-                color: qsTr("red")
+                text: ledDisplay.GetLedDisplay()
+                color: "red"
                 font.pointSize: 30
                 anchors.left: parent.left
                 anchors.leftMargin: 10
@@ -201,8 +194,8 @@ ApplicationWindow {
 
                 Connections {
                     target: ledDisplay
-                    onDisplayDigitChanged: {
-                        ledScreen.text = qsTr(ledDisplay.GetLedDisplay())
+                    function onDisplayDigitChanged() {
+                        ledScreen.text = ledDisplay.GetLedDisplay()
                     }
                 }
             }
@@ -222,8 +215,9 @@ ApplicationWindow {
         id: keyRegistrar
         focus: true
         anchors.fill: parent
-        Keys.onPressed: {
-            keyboard.pressedKey = event.key
+        Keys.onPressed: (event) => {
+            if (event.text.length > 0)
+                keyboard.pressedKey = event.text
             event.accepted = true
         }
     }

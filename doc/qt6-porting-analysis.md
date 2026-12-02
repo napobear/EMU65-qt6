@@ -192,7 +192,7 @@ Conclusion: none of the 3 "high" findings is a real defect. The most significant
 
 ## 7. Status and next steps
 
-Last updated: 2026-12-02 (§5 step 1 done).
+Last updated: 2026-12-02 (§5 step 2 done).
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
@@ -207,10 +207,18 @@ Last updated: 2026-12-02 (§5 step 1 done).
   - `.gitignore` expanded; 393 tracked artifacts (build/, debug/, doc/html/, Makefile*, binaries, logs) removed from index.
   - `qtquick2applicationviewer/` deleted; `EMU65.pro` updated (`QT += qml quick` explicit, c++14→c++17, no more `qtcAddDeployment`); broken include path in `aim65controller.h` fixed.
   - `CMakeLists.txt` added (Qt6, C++17, AUTOMOC, `-Wall -Wextra`). Both qmake and CMake builds verified on Qt 6.12.0 — zero errors, same runtime output (Q1 QML blocker as expected). QML files still loaded from filesystem; `qt_add_qml_module` deferred to step 2.
-- [ ] §5 step 2: QML migration to Controls 2 (Q1–Q7). Single engine, context properties before `load()`, `ApplicationWindow`/`MenuBar`, `Connections` functions, `Keys.onPressed` arrow, `event.text`, fix anchors.
+- [x] §5 step 2: QML migration to Controls 2.
+  - Q1: imports updated to unversioned QtQuick/QtQuick.Controls/QtQuick.Window.
+  - Q2: `aim65Controller.Start()` → `aim65.resetButton = true` (uses existing Q_PROPERTY; controller was never exposed as context property).
+  - Q3+Q4: `main.cpp` rewritten — single `QQmlApplicationEngine`, context properties set before `engine.load()`, both windows loaded by the same engine.
+  - Q5: all `Connections { onFoo: {...} }` → `function onFoo() {...}` form (main.qml + aiminspector.qml).
+  - Q6+Q7: `Keys.onPressed: (event) => { if (event.text.length > 0) keyboard.pressedKey = event.text; event.accepted = true }`.
+  - Additional: removed `qsTr()` from all color/border.color properties (Qt6 type checker rejects string-returning function calls for `color` properties); removed invalid `parent.Center` anchor and conflicting `anchors.horizontalCenter`+`anchors.left` on STEP Text; PMF connect for aimThread.
+  - `[unqualified]` warnings for context properties remain (expected with `setContextProperty`; fix deferred to step 6 / `QML_ELEMENT` registration).
+  - Runtime: QML loads cleanly. Crash on startup from pre-existing cross-thread `AimInspector` signal (§T findings); this is §5 step 3.
 - [ ] §5 step 3: Ownership fixes (remove `shared_ptr(this)`, one owner per object).
 - [ ] §5 step 4: Threading rewrite (worker + atomic halt, queued commands, data snapshots, clean shutdown).
 - [ ] §5 step 5: Emulation fixes (unmapped reads → 0xFF, printer buffer, O(1) address decode, remove hot-path file logging).
 - [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
 
-Resume point: §5 step 1 is done. Next: §5 step 2 (QML migration to Controls 2). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
+Resume point: §5 steps 1 and 2 done. Next: §5 step 3 (ownership fixes). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).
