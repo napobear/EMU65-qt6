@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` branch exists to port it from Qt5 to Qt6. The full list of issues found and the proposed porting plan are in `doc/qt6-porting-analysis.md`. Read it before changing anything, and update it when an item is resolved. Its last section, "Status and next steps", is the hand-off point between sessions (possibly on different machines): start from there, and keep it current.
 
-`doc/hardware/` holds transcriptions of the manufacturer's documentation (AIM 65 User's Guide, schematics). Treat it as the authority on how the hardware behaves, above any comment in `src/`: several of those comments have been shown to be wrong. The user also has the official AIM-65 monitor source listing (ca65 format) and can provide it on request; it is not in the repo.
+`doc/hardware/` holds transcriptions of the manufacturer's documentation (AIM 65 User's Guide, schematics), one file per interface. `doc/monitor/` holds the AIM-65 monitor firmware as ca65 source, assembler listing and link map; its listing matches `res/rom/AIMMON11.BIN` byte for byte, and `doc/monitor/README.md` indexes the entry points. Treat both as the authority on how the hardware behaves, above any comment in `src/`: several of those comments have been shown to be wrong. Neither is part of the build.
 
 ## Git workflow
 
