@@ -105,6 +105,17 @@ Use Conventional Commits: `<type>(<area>): <summary>`
 - Many build artifacts and logs are tracked in git (`EMU65.exe`, `debug/`, `build/`, `Makefile*`, `vc110.pdb`, `*.pro.user*`, `leddbglog.txt`, `dbgoutput.txt`, `somefile.BIN`). Never add new ones, and ask before untracking existing ones.
 - Running the app from the repo root appends to the tracked `leddbglog.txt`. Run it from a scratch directory instead (see below).
 
+### Credentials
+
+Git and GitHub operations run with a scoped personal access token, never with the user's own credentials. The token lives in `GH_TOKEN`, set by `.claude/settings.local.json`, which is gitignored and must stay that way.
+
+The same file sets `GIT_CONFIG_*` so that git inside this session rewrites the `git@github.com:` remote to HTTPS and authenticates with that token, and sets `GIT_SSH_COMMAND=/bin/false` so that anything still reaching for SSH fails loudly instead of silently using the user's key. The repository's own `.git/config` is untouched: outside this session git keeps using SSH as before.
+
+Two things follow:
+
+- Never run git through `flatpak-spawn --host`. The host does not inherit this environment, so it would use the user's SSH key.
+- `gh` exists only on the host and authenticates from the user's keyring by default. Invoke it as `flatpak-spawn --host --env=GH_TOKEN="$GH_TOKEN" gh ...`, which makes it prefer the token, or not at all.
+
 ## Build and run
 
 **The editor runs as a Flatpak, so the shell starts inside its sandbox.** `/usr` there is the Flatpak runtime's, not the host's: `qmake6`, `ca65` and the rest of the host toolchain are invisible, and `/tmp` is private to the sandbox. Do not conclude a tool is missing — reach the host with `flatpak-spawn --host`:
