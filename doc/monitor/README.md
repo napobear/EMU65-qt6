@@ -13,10 +13,18 @@ Rockwell R6500 Microcomputer System, **AIM 65 Monitor, Program Listing, Revision
 | `aim65monitor.s` | ca65 source |
 | `aim65monitor.lst` | assembler listing: source plus the bytes emitted at each address |
 | `aim65monitor.map` | ld65 map: segment layout and exported symbols with their addresses |
+| `aim65monitor.cfg` | ld65 configuration: memory areas and segment placement |
 
 `aim65monitor.lst` and `aim65monitor.map` are generated from `aim65monitor.s`. They are committed because the listing, with the addresses next to the original comments, is the form actually used as a reference.
 
-Rebuilding needs ca65/ld65 and a linker configuration defining the segments shown in the map (`ZEROPAGE` at `$0000`, `STACK` at `$0100`, `IO` at `$A000`, `CODE` at `$E000`, `VECTORS` at `$FFFA`). That configuration is not in this repository.
+Rebuilding needs the cc65 toolchain. It is not a dependency of EMU65, and this repository never invokes it:
+
+```sh
+ca65 -l aim65monitor.lst aim65monitor.s
+ld65 -C aim65monitor.cfg -m aim65monitor.map -o aim65monitor.bin aim65monitor.o
+```
+
+`aim65monitor.cfg` places `ZEROPAGE` at `$0000`, `STACK` at `$0100`, `IO` at `$A000`, `CODE` at `$E000` and `VECTORS` at `$FFFA`, which is the layout `aim65monitor.map` reports. Only the `ROM` area is written to the output file, and it is declared `start = $E000, size = $2000, fill = yes`, so the result is always an 8192-byte image — the size of `res/rom/AIMMON11.BIN`.
 
 ## Correspondence with the shipped ROM
 
