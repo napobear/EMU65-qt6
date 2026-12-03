@@ -1,0 +1,38 @@
+# EMU65 — current state
+
+Hand-off between sessions, which run on more than one computer. **Read this before anything else, and update it before you stop.**
+
+The repository is the only thing that travels. Conversation history, Claude Code memory and `.claude/settings.local.json` stay on the machine where they were made, so anything a future session needs has to be written down here.
+
+Last updated: 2026-12-03 · branch `qt6`, forked from `master` at `0d9540f`.
+
+## Where the work is
+
+Porting EMU65 from Qt5 to Qt6. The plan is §5 of `doc/qt6-porting-analysis.md`; steps 1 to 5 are done. The application builds with both qmake and CMake on Qt 6.12, the QML loads, the threading rewrite is in, and the emulation fixes of step 5 are in. A 5-second offscreen run produces no errors.
+
+## Next step
+
+§5 step 6, the final C++17 cleanup:
+
+- the `register` keyword in Marat Fayzullin's core, which GCC only warns about but Clang rejects;
+- the remaining `override` and pointer-to-member `connect` conversions;
+- a warning-free build under `-Wall -Wextra`;
+- `QML_ELEMENT` / `QML_SINGLETON` registration, which also clears the `[unqualified]` qmllint warnings that `setContextProperty` leaves behind.
+
+## Deferred on purpose
+
+- **PIA direction registers.** `CRA`/`CRB` bit 2 selects data register versus data direction register, and is not modelled, so the `$FF` the monitor writes at reset is read as display data. Harmless today: under the corrected LED decode that value leaves `W/` high, so nothing latches. It touches `IOComponent`, not just `LedDisplay`, which is why it was kept out of the LED rewrite. See §4.4.
+- **E11.** Resources are opened relative to the current directory, and `ImageContents()` can return `nullptr` into the `IOComponent` constructor unchecked.
+
+## Pending on the user
+
+- Rotate the GitHub token in `.claude/settings.local.json`: it has been in plaintext and has appeared in a session transcript. A replacement should be scoped to this repository with *Contents: Read and write* and *Metadata: Read*, rather than the `admin` the current one carries.
+
+## Traps that have already cost time
+
+- **The toolchain can look missing when it is not.** Check `doc/dev-environments.md` for this machine before concluding anything is absent. A session once recorded "this computer has no Qt6" in writing; Qt6 was installed and merely outside the editor's sandbox.
+- **Someone else may have moved first.** Other computers push to the same branch. Run `git fetch` and read the log before editing, and re-read this file before rewriting it: a session nearly committed statements that contradicted work done elsewhere.
+- **`EMU65.pro` sets `DESTDIR = $$PWD`**, which beats a plain command-line `DESTDIR` and drops the binary into the repository. Pass it with `-after`.
+- **The executable resolves `qml/` and `res/` against the current directory**, so run it from a directory holding symlinks to both, never from the repository root, which also appends to the tracked `leddbglog.txt`.
+- **Qt sends QML errors to journald.** Without `QT_FORCE_STDERR_LOGGING=1` the console stays silent and the application looks fine while loading nothing.
+- **Include paths differ by depth.** Files directly under `src/` use `../include/...`; anything under `src/<subdir>/` needs `../../include/...`. A wrong one can still compile from some build directories, which is how one survived for years.

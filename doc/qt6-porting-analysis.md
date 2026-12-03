@@ -190,9 +190,9 @@ Additional issues found during the verification and not reported by the scanner:
 
 Conclusion: none of the 3 "high" findings is a real defect. The most significant real issue is the "medium" `Cpu::m_cpu` uninitialised.
 
-## 7. Status and next steps
+## 7. Work log
 
-Last updated: 2026-12-02 (§5 step 5 done).
+The current state, the next step and the open deferrals live in `doc/STATUS.md`, which is the hand-off between sessions. This section is the record of what was done and why, kept because the reasoning is often more useful than the diff.
 
 - [x] Full code analysis and Qt6 test build (§1–§5)
 - [x] Static analysis triage (§6)
@@ -241,5 +241,3 @@ Last updated: 2026-12-02 (§5 step 5 done).
   - Both qmake and CMake builds clean on Qt 6.12.0 / GCC (only the pre-existing sign-compare in `DetachIOChannel` and unused-parameter in `Printer::UpdateDebugStatus` warnings). Runtime: full 5 s offscreen window, exit 124, zero output — no more SIGABRT from an unmapped boot-time access.
 - [ ] E11 (not in step 5 scope): CWD-relative resource paths and the unchecked `ImageContents()` nullptr in the `IOComponent` constructor. Deferred.
 - [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
-
-Resume point: §5 steps 1–5 done. Next: §5 step 6 (C++17 cleanup: `register` keyword in Marat's core, remaining `override`/PMF-connect, warning-free `-Wall -Wextra`, QML_ELEMENT/QML_SINGLETON registration). Open deferrals: PIA direction registers (CRA/CRB bit 2) and E11 (resource paths). Build via `flatpak-spawn --host` (VS Code extension runs inside a Flatpak sandbox; `qmake6` is on the host at `/usr/bin/qmake6`, not visible inside the sandbox). Build dirs: qmake `/tmp/emu65build6`; CMake `/tmp/emu65build6-cmake`. Run dir: `/tmp/emu65run` (symlinks to `qml/` and `res/`).

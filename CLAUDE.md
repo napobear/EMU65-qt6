@@ -4,9 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` branch exists to port it from Qt5 to Qt6. The full list of issues found and the proposed porting plan are in `doc/qt6-porting-analysis.md`. Read it before changing anything, and update it when an item is resolved. Its last section, "Status and next steps", is the hand-off point between sessions (possibly on different machines): start from there, and keep it current.
+EMU65 is a Rockwell AIM-65 (6502) emulator with a Qt Quick front end. The `qt6` branch exists to port it from Qt5 to Qt6. The full list of issues found and the proposed porting plan are in `doc/qt6-porting-analysis.md`. Read it before changing anything, and update it when an item is resolved.
 
 `doc/hardware/` holds transcriptions of the manufacturer's documentation (AIM 65 User's Guide, schematics), one file per interface. `doc/monitor/` holds the AIM-65 monitor firmware as ca65 source, assembler listing and link map; its listing matches `res/rom/AIMMON11.BIN` byte for byte, and `doc/monitor/README.md` indexes the entry points. Treat both as the authority on how the hardware behaves, above any comment in `src/`: several of those comments have been shown to be wrong. Neither is part of the build.
+
+## Sessions
+
+This project is worked on from several computers. Sessions do not share anything except the repository: conversation history, memory and `.claude/settings.local.json` stay where they were created. Treat the repository as the only way to tell the next session anything.
+
+**Starting.** Run `git fetch` and read the log before touching anything — another computer may have moved the work on. Read `doc/STATUS.md`, which holds the current state, the next step and the traps. Run `hostname` and read that machine's block in `doc/dev-environments.md`; if it has none, write one. Do not assume a tool is missing until that block says so.
+
+**Finishing.** Update `doc/STATUS.md` so it describes where the work actually stands, not where it stood when you started, then commit and push. Work left uncommitted is invisible to every other computer and is effectively lost. Re-read `doc/STATUS.md` before rewriting it: it may have been updated elsewhere since you last read it.
 
 ## Git workflow
 
@@ -113,46 +121,34 @@ The same file sets `GIT_CONFIG_*` so that git inside this session rewrites the `
 
 Two things follow:
 
-- Never run git through `flatpak-spawn --host`. The host does not inherit this environment, so it would use the user's SSH key.
-- `gh` exists only on the host and authenticates from the user's keyring by default. Invoke it as `flatpak-spawn --host --env=GH_TOKEN="$GH_TOKEN" gh ...`, which makes it prefer the token, or not at all.
+- Never run git in a way that escapes this session's environment. On some machines the editor is sandboxed and commands can be sent to the host, which does not inherit these variables and would fall back to the user's SSH key. See `doc/dev-environments.md`.
+- `gh` authenticates from the user's own keyring by default, which is a different and much broader credential. Either pass `GH_TOKEN` to it explicitly or do not use it.
 
 ## Build and run
 
-**The editor runs as a Flatpak, so the shell starts inside its sandbox.** `/usr` there is the Flatpak runtime's, not the host's: `qmake6`, `ca65` and the rest of the host toolchain are invisible, and `/tmp` is private to the sandbox. Do not conclude a tool is missing — reach the host with `flatpak-spawn --host`:
+Toolchain locations, build directories and how to reach them differ per machine and are recorded in `doc/dev-environments.md`. What follows holds everywhere.
+
+There are two build systems, `EMU65.pro` for qmake and `CMakeLists.txt`; both are kept working, so a change to the source list belongs in both.
+
+`EMU65.pro` sets `DESTDIR = $$PWD`, which overrides a plain command-line `DESTDIR` and drops the binary into the repository. Always build out of tree, passing the destination with `-after`:
 
 ```sh
-flatpak-spawn --host sh -lc 'qmake6 --version'
+qmake6 <repo>/EMU65.pro -after "DESTDIR=$B" && make -j8
 ```
 
-Build directories must live somewhere both sides can see, such as `/home/roberto/.cache/`, not the sandbox `/tmp`.
-
-Qt 6 (`qmake6`, Qt 6.12 at `/usr/lib64/qt6`) and Qt 5 (`qmake-qt5`) are both installed on the host, as is cc65 (`ca65`, `ld65`) for the monitor sources. Only qmake exists today; there is no CMake build yet.
-
-`EMU65.pro` sets `DESTDIR = $$PWD`, which overrides a plain command-line `DESTDIR` and drops the binary into the repo. Always build out of tree with `-after`:
+The executable opens `qml/EMU65/main.qml` and `res/rom/AIMMON11.BIN` **relative to the current directory**, so run it from a directory holding symlinks to the repository's `qml/` and `res/`. Never run it from the repository root: besides the paths, it appends to the tracked `leddbglog.txt`.
 
 ```sh
-flatpak-spawn --host sh -lc '
-B=/home/roberto/.cache/emu65-build6
-mkdir -p "$B" && cd "$B"
-qmake6 /home/roberto/git/retrocomputing-/6502-/EMU65-qt6/EMU65.pro -after "DESTDIR=$B"
-make -j8'
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 5 "$B/EMU65"
 ```
 
-The executable opens `qml/EMU65/main.qml` and `res/rom/AIMMON11.BIN` **relative to the current working directory**. Run it from a directory that contains symlinks to the repo's `qml/` and `res/`:
+`QT_FORCE_STDERR_LOGGING=1` is not optional. Without it Qt sends QML errors to journald, the console stays silent, and an application that is loading nothing looks healthy.
 
-```sh
-flatpak-spawn --host sh -lc '
-cd /home/roberto/.cache/emu65-run && ln -sfn <repo>/qml qml && ln -sfn <repo>/res res
-QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 5 /home/roberto/.cache/emu65-build6/EMU65'
-```
+QML lint: `qmllint qml/EMU65/main.qml qml/EMU65/aiminspector.qml`.
 
-`QT_FORCE_STDERR_LOGGING=1` is required. Otherwise Qt sends QML errors to journald and the console stays silent. `kernel.yama.ptrace_scope=1`, so `gdb -p` attach fails; start the program under gdb instead.
+Headers are included by relative path, and the right one depends on depth: files directly under `src/` use `../include/...`, anything under `src/<subdir>/` needs `../../include/...`. The wrong form can still compile from some build directories, so it survives until someone builds elsewhere.
 
-QML lint: `flatpak-spawn --host /usr/lib64/qt6/bin/qmllint qml/EMU65/main.qml qml/EMU65/aiminspector.qml`
-
-Note that `src/main.cpp` and `src/aim65.cpp` include headers as `../include/...` because they sit one level below the root, while everything under `src/<subdir>/` needs `../../include/...`. Getting this wrong only shows up from some build directories.
-
-There are no tests. Optional debug tracing is enabled with `DEFINES += EMU65_DEBUG` in `EMU65.pro` (it gates `Cpu::UpdateDbgStatus`/`GetCpuDebugData`).
+There are no tests. Optional debug tracing is enabled with `EMU65_DEBUG` in either build file; it gates `Cpu::UpdateDbgStatus`, `GetCpuDebugData` and `IOComponent::UpdateDebugStatus`.
 
 ## Architecture
 
