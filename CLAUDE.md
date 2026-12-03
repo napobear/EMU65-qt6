@@ -107,14 +107,22 @@ Use Conventional Commits: `<type>(<area>): <summary>`
 
 ### Credentials
 
-Git and GitHub operations run with a scoped personal access token, never with the user's own credentials. The token lives in `GH_TOKEN`, set by `.claude/settings.local.json`, which is gitignored and must stay that way.
+Git and GitHub operations run with a scoped personal access token, never with the user's own credentials.
+
+The token is looked up in the session keyring first, under service `claude-code`, account `github`:
+
+```sh
+secret-tool lookup service claude-code account github
+```
+
+and only falls back to `GH_TOKEN` from `.claude/settings.local.json` when that entry is absent. That file is gitignored and must stay that way. Once the keyring entry exists, `GH_TOKEN` can be dropped from it and no secret is left on disk.
 
 The same file sets `GIT_CONFIG_*` so that git inside this session rewrites the `git@github.com:` remote to HTTPS and authenticates with that token, and sets `GIT_SSH_COMMAND=/bin/false` so that anything still reaching for SSH fails loudly instead of silently using the user's key. The repository's own `.git/config` is untouched: outside this session git keeps using SSH as before.
 
 Two things follow:
 
 - Never run git through `flatpak-spawn --host`. The host does not inherit this environment, so it would use the user's SSH key.
-- `gh` exists only on the host and authenticates from the user's keyring by default. Invoke it as `flatpak-spawn --host --env=GH_TOKEN="$GH_TOKEN" gh ...`, which makes it prefer the token, or not at all.
+- `gh` exists only on the host and authenticates from the user's own keyring entry by default, which is a different credential. Invoke it as `flatpak-spawn --host --env=GH_TOKEN="$(secret-tool lookup service claude-code account github)" gh ...`, which makes it prefer the scoped token, or not at all.
 
 ## Build and run
 
