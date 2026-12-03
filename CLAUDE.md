@@ -107,27 +107,39 @@ Use Conventional Commits: `<type>(<area>): <summary>`
 
 ## Build and run
 
-Qt 6 (`qmake6`, Qt 6.12 at `/usr/lib64/qt6`) and Qt 5 (`qmake-qt5`) are both installed. Only qmake exists today; there is no CMake build yet.
+**The editor runs as a Flatpak, so the shell starts inside its sandbox.** `/usr` there is the Flatpak runtime's, not the host's: `qmake6`, `ca65` and the rest of the host toolchain are invisible, and `/tmp` is private to the sandbox. Do not conclude a tool is missing — reach the host with `flatpak-spawn --host`:
+
+```sh
+flatpak-spawn --host sh -lc 'qmake6 --version'
+```
+
+Build directories must live somewhere both sides can see, such as `/home/roberto/.cache/`, not the sandbox `/tmp`.
+
+Qt 6 (`qmake6`, Qt 6.12 at `/usr/lib64/qt6`) and Qt 5 (`qmake-qt5`) are both installed on the host, as is cc65 (`ca65`, `ld65`) for the monitor sources. Only qmake exists today; there is no CMake build yet.
 
 `EMU65.pro` sets `DESTDIR = $$PWD`, which overrides a plain command-line `DESTDIR` and drops the binary into the repo. Always build out of tree with `-after`:
 
 ```sh
-B=/path/to/scratch/build6
+flatpak-spawn --host sh -lc '
+B=/home/roberto/.cache/emu65-build6
 mkdir -p "$B" && cd "$B"
 qmake6 /home/roberto/git/retrocomputing-/6502-/EMU65-qt6/EMU65.pro -after "DESTDIR=$B"
-make -j8
+make -j8'
 ```
 
 The executable opens `qml/EMU65/main.qml` and `res/rom/AIMMON11.BIN` **relative to the current working directory**. Run it from a directory that contains symlinks to the repo's `qml/` and `res/`:
 
 ```sh
-cd /path/to/scratch/run && ln -sfn <repo>/qml qml && ln -sfn <repo>/res res
-QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 5 "$B/EMU65"
+flatpak-spawn --host sh -lc '
+cd /home/roberto/.cache/emu65-run && ln -sfn <repo>/qml qml && ln -sfn <repo>/res res
+QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen timeout 5 /home/roberto/.cache/emu65-build6/EMU65'
 ```
 
 `QT_FORCE_STDERR_LOGGING=1` is required. Otherwise Qt sends QML errors to journald and the console stays silent. `kernel.yama.ptrace_scope=1`, so `gdb -p` attach fails; start the program under gdb instead.
 
-QML lint: `/usr/lib64/qt6/bin/qmllint qml/EMU65/main.qml qml/EMU65/aiminspector.qml`
+QML lint: `flatpak-spawn --host /usr/lib64/qt6/bin/qmllint qml/EMU65/main.qml qml/EMU65/aiminspector.qml`
+
+Note that `src/main.cpp` and `src/aim65.cpp` include headers as `../include/...` because they sit one level below the root, while everything under `src/<subdir>/` needs `../../include/...`. Getting this wrong only shows up from some build directories.
 
 There are no tests. Optional debug tracing is enabled with `DEFINES += EMU65_DEBUG` in `EMU65.pro` (it gates `Cpu::UpdateDbgStatus`/`GetCpuDebugData`).
 

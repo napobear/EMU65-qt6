@@ -17,24 +17,31 @@ Rockwell R6500 Microcomputer System, **AIM 65 Monitor, Program Listing, Revision
 
 `aim65monitor.lst` and `aim65monitor.map` are generated from `aim65monitor.s`. They are committed because the listing, with the addresses next to the original comments, is the form actually used as a reference.
 
-Rebuilding needs the cc65 toolchain. It is not a dependency of EMU65, and this repository never invokes it:
+Rebuilding needs the cc65 toolchain. It is not a dependency of EMU65, and nothing in this repository invokes it:
 
 ```sh
 ca65 -l aim65monitor.lst aim65monitor.s
 ld65 -C aim65monitor.cfg -m aim65monitor.map -o aim65monitor.bin aim65monitor.o
 ```
 
-`aim65monitor.cfg` places `ZEROPAGE` at `$0000`, `STACK` at `$0100`, `IO` at `$A000`, `CODE` at `$E000` and `VECTORS` at `$FFFA`, which is the layout `aim65monitor.map` reports. Only the `ROM` area is written to the output file, and it is declared `start = $E000, size = $2000, fill = yes`, so the result is always an 8192-byte image — the size of `res/rom/AIMMON11.BIN`.
+`aim65monitor.cfg` places `ZEROPAGE` at `$0000`, `STACK` at `$0100`, `IO` at `$A000`, `CODE` at `$E000` and `VECTORS` at `$FFFA`, which is the layout `aim65monitor.map` reports. Only the `ROM` area is written to the output file, and it is declared `start = $E000, size = $2000, fill = yes`, so the result is always an 8192-byte image.
+
+Those two commands were run, and the image they produce is **byte-identical** to the ROM this emulator loads:
+
+```
+ba6f2dc09ef3015532d6fe4d367393ccc03f7206a63f84e418ad46dc28529f03  aim65monitor.bin
+ba6f2dc09ef3015532d6fe4d367393ccc03f7206a63f84e418ad46dc28529f03  res/rom/AIMMON11.BIN
+```
 
 ## Correspondence with the shipped ROM
 
-Checked, not assumed. Comparing the byte column of `aim65monitor.lst` against `res/rom/AIMMON11.BIN`:
+Beyond the rebuild above, the byte column of `aim65monitor.lst` was compared against `res/rom/AIMMON11.BIN` directly:
 
 - 8169 of the 8192 bytes of `$E000-$FFFF` appear in the listing;
 - **0 mismatches**;
 - the 23 addresses with no byte printed (`E014-E01B`, `E047`, `E1D0-E1D3`, `E1E0-E1E4`, `FF94-FF98`) are the tails of long `.BYT`/`.WORD` directives, for which ca65 prints only the first three lines. They are a listing-format artefact, not a difference.
 
-So the listing describes exactly the ROM the emulator loads.
+So the listing, too, describes exactly the ROM the emulator loads.
 
 ## How this is used
 
