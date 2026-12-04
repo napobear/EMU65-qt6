@@ -58,8 +58,17 @@ The host environment is not inherited; variables set for this session (including
 | Qt 6 | 6.12.0, `qmake6` on the host, headers under `/usr/lib64` |
 | CMake | 4.5.1 |
 | cc65 | `ca65` on the host at `/usr/local/bin/ca65` |
-| `gh` | not found on host |
+| `gh` | 2.105.0 on the host at `/usr/bin/gh`, not authenticated (`gh auth status` reports no logged-in host) |
 | `qmllint` | `/usr/bin/qmllint`, host |
+| `secret-tool` | `/usr/bin/secret-tool` (libsecret-tools), present both inside the sandbox and on the host |
+
+The scoped GitHub PAT this session needs in `GH_TOKEN` is stored in the user's keyring under attributes `service=claude-code account=github`. Retrieve it with:
+
+```sh
+secret-tool lookup service claude-code account github
+```
+
+The lookup works both from inside the sandbox and from the host, so `.claude/settings.local.json` can populate `GH_TOKEN` from this call without having to write the token in plaintext anywhere. This is the preferred path over the plaintext token the repository's `doc/STATUS.md` currently warns about.
 
 Build and run directories (create on first use; use host `/tmp`, not sandbox `/tmp`):
 
