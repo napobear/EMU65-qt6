@@ -41,6 +41,36 @@ Directories that both sides can see, under `/home/roberto/.cache/` or `/tmp` on 
 
 ---
 
+## `t450`
+
+openSUSE Tumbleweed.
+
+**The editor is a Flatpak**, same setup as `aio`: the shell starts inside the `org.freedesktop.Sdk` 26.08 runtime sandbox. The host toolchain is not visible from inside. Reach it with `flatpak-spawn --host`:
+
+```sh
+flatpak-spawn --host sh -lc 'qmake6 --version'
+```
+
+The host environment is not inherited; variables set for this session (including the GitHub token) do not cross. Anything launched with `flatpak-spawn` runs with the user's own credentials unless passed explicitly.
+
+| | |
+|---|---|
+| Qt 6 | 6.12.0, `qmake6` on the host, headers under `/usr/lib64` |
+| CMake | 4.5.1 |
+| cc65 | `ca65` on the host at `/usr/local/bin/ca65` |
+| `gh` | not found on host |
+| `qmllint` | `/usr/bin/qmllint`, host |
+
+Build and run directories (create on first use; use host `/tmp`, not sandbox `/tmp`):
+
+| | |
+|---|---|
+| qmake build | `/tmp/emu65build6` |
+| CMake build | `/tmp/emu65build6-cmake` |
+| run directory | `/tmp/emu65run`, holding symlinks to `qml/` and `res/` |
+
+---
+
 ## Template for a new machine
 
 ```markdown

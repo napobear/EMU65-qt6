@@ -93,7 +93,7 @@ void IOComponent::SetRegister(word address, byte value)
 #endif
 }
 
-void IOComponent::UpdateDebugStatus(word address)
+void IOComponent::UpdateDebugStatus([[maybe_unused]] word address)
 {
 #ifdef EMU65_DEBUG
     AimInspector::GetInstance()->UpdateComponentStatus(this->DumpMemory(address));
@@ -143,7 +143,7 @@ void IOComponent::Clear()
     }
 }
 
-void IOComponent::RemoveRegister(word address)
+void IOComponent::RemoveRegister([[maybe_unused]] word address)
 {
     /*this->m_addressRange.erase(address);
     this->m_registers.erase(address);*/

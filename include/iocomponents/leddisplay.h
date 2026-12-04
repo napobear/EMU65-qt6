@@ -17,8 +17,8 @@ public:
     LedDisplay(LedDisplayProxy *proxy);
     LedDisplay(const byte *registers, const word minAddress, const word maxAddress);
     LedDisplay(const word minAddress, const word maxAddress);
-    void SetRegister(word address, byte value);
-    void UpdateDebugStatus(word address);
+    void SetRegister(word address, byte value) override;
+    void UpdateDebugStatus(word address) override;
 
 private:
     // LED display address bounds: 0xAC00-0xAC43.

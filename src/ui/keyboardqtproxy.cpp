@@ -1,7 +1,7 @@
 #include "../../include/ui/keyboardqtproxy.h"
 
 KeyboardProxy::KeyboardProxy(Keyboard *keyboard, QObject *parent)
-    : QObject(parent), UiProxy(), m_keyboard(keyboard), m_pressedKey('\0')
+    : QObject(parent), UiProxy(), m_pressedKey('\0'), m_keyboard(keyboard)
 {
     RegisterProxy();
 }

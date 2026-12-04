@@ -46,7 +46,7 @@ byte Printer::GetRegisterValue(const word address)
     }
 }
 
-void Printer::UpdateDebugStatus(word address)
+void Printer::UpdateDebugStatus([[maybe_unused]] word address)
 {
 
 }

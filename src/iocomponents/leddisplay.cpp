@@ -101,7 +101,7 @@ LedDisplay::LedDisplay(const word minAddress, const word maxAddress)
 {
 }
 
-void LedDisplay::UpdateDebugStatus(word address)
+void LedDisplay::UpdateDebugStatus([[maybe_unused]] word address)
 {
     AimInspector::GetInstance()->UpdateLedDisplayStatus(IOComponent::DumpMemory());
 }

@@ -32,7 +32,7 @@ void IOBus::AttachIOChannel(IOChannel *pChannel)
 
 void IOBus::DetachIOChannel(IOChannel *pChannel)
 {
-    for (int i = 0; i < this->m_attachedIOChannels.size(); ++i)
+    for (std::size_t i = 0; i < this->m_attachedIOChannels.size(); ++i)
     {
         if (this->m_attachedIOChannels.at(i).get() == pChannel)
         {
