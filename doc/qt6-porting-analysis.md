@@ -240,4 +240,9 @@ The current state, the next step and the open deferrals live in `doc/STATUS.md`,
   - Already done in earlier work and re-confirmed: E5 (Reset/IPeriod, Group C), E6 (full LED decode, Group C), E8 (`m_pressedKey` init, step 4), E10 (hot-path file logging — `leddisplay.cpp` cleaned in Group C; `cpu.cpp` logging gated under `EMU65_DEBUG`; `fileprinter.cpp` runs only on a buffer flush, not per character).
   - Both qmake and CMake builds clean on Qt 6.12.0 / GCC (only the pre-existing sign-compare in `DetachIOChannel` and unused-parameter in `Printer::UpdateDebugStatus` warnings). Runtime: full 5 s offscreen window, exit 124, zero output — no more SIGABRT from an unmapped boot-time access.
 - [ ] E11 (not in step 5 scope): CWD-relative resource paths and the unchecked `ImageContents()` nullptr in the `IOComponent` constructor. Deferred.
-- [ ] §5 step 6: Final C++17 cleanup (`register` keyword in Marat's core).
+- [x] §5 step 6: Final C++17 cleanup — complete.
+  - `register` keyword removed from Marat Fayzullin's M6502 core (`M6502.h`, `M6502.cpp`); marked `LM --`.
+  - Missing `override` specifiers added to `IOChannel::Write/Read`, `Keyboard::UpdateDebugStatus`, `Printer::GetRegisterValue/UpdateDebugStatus`, `LedDisplay::SetRegister/UpdateDebugStatus`.
+  - All `-Wall -Wextra` warnings eliminated: unused parameters (`[[maybe_unused]]`), sign-compare in `IOBus`/`ImageLoader`, member init order in `KeyboardProxy`.
+  - `QML_SINGLETON`/`QML_NAMED_ELEMENT`/`QML_UNCREATABLE` added to `Aim65Proxy`, `KeyboardProxy`, `LedDisplayProxy`, `AimInspector`. `setContextProperty` replaced with `setExternalSingletonInstance` (Qt 6.12). `loadFromModule` replaces `load(QUrl)`. `qt_add_qml_module` added to CMake; `CONFIG += qmltypes` to qmake. QML files renamed `Main.qml`/`DebugWindow.qml`; images and QML embedded as resources. qmllint 6.12 reports zero warnings.
+  - Both qmake and CMake builds clean on Qt 6.12.0 / GCC 16. Runtime: 5 s offscreen run, exit 124, zero stderr output.

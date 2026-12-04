@@ -8,18 +8,17 @@ Last updated: 2026-12-04 · branch `qt6`, forked from `master` at `0d9540f`.
 
 ## Where the work is
 
-Porting EMU65 from Qt5 to Qt6. The plan is §5 of `doc/qt6-porting-analysis.md`; steps 1 to 5 are done, and step 6 is partly done. The application builds with both qmake and CMake on Qt 6.12 with zero warnings under `-Wall -Wextra`. A 5-second offscreen run on `t450` (GCC 16, Qt 6.12.0) produces no errors.
+Porting EMU65 from Qt5 to Qt6 — **all §5 steps complete**. Both qmake and CMake build clean on Qt 6.12.0 / GCC 16 with zero warnings (`-Wall -Wextra`). qmllint 6.12 reports zero warnings. A 5-second offscreen run produces no stderr output.
 
-Done in step 6:
-- `register` keyword removed from Fayzullin's M6502 core (`M6502.h`, `M6502.cpp`).
-- Missing `override` specifiers added to `IOChannel`, `Keyboard`, `Printer`, `LedDisplay`.
-- All `-Wall -Wextra` warnings eliminated (unused parameters, sign-compare, init order).
+The application is now fully Qt6 and C++17: Marat Fayzullin's M6502 core is clean for Clang; all C++ types are registered as QML singletons via `QML_SINGLETON`; the QML module is embedded as a resource and type-checked by qmllint.
 
 ## Next step
 
-Remaining in §5 step 6:
+The porting plan (§5) is fully done. Remaining open items listed in the analysis document:
 
-- `QML_ELEMENT` / `QML_SINGLETON` registration, which also clears the `[unqualified]` qmllint warnings that `setContextProperty` leaves behind.
+- **E11** (deferred): resource paths are still CWD-relative and `ImageContents()` is unchecked in the `IOComponent` constructor.
+- **PIA direction registers** (deferred, §4.4): `CRA`/`CRB` bit 2 not modelled.
+- Open a Pull Request to merge `qt6` into `master`.
 
 ## Deferred on purpose
 
