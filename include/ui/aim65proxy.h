@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <qqml.h>
 #include "../aim65.h"
 #include "uiproxy.h"
 #include "uiproxycollection.h"
@@ -19,6 +20,9 @@ class Keyboard;
 class Aim65Proxy : public QObject, public UiProxy
 {
     Q_OBJECT
+    QML_SINGLETON
+    QML_NAMED_ELEMENT(Aim65)
+    QML_UNCREATABLE("Created by C++")
     Q_PROPERTY(bool resetButton
                READ GetResetButton
                WRITE SetResetButton)

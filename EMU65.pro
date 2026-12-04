@@ -1,8 +1,11 @@
 QT += qml quick
 
-CONFIG += c++17
+CONFIG += c++17 qmltypes
 DEFINES += EXEC6502
 #DEFINES += EMU65_DEBUG
+
+QML_IMPORT_NAME = EMU65
+QML_IMPORT_MAJOR_VERSION = 1
 
 # Additional import path used to resolve QML modules in Creator's code model
 QML_IMPORT_PATH =
@@ -67,7 +70,12 @@ HEADERS += include/aim65.h \
     include/filehandling/imageloader.h \
     include/filehandling/fileprinter.h \
 
+INCLUDEPATH += include/ui include/debug
+
 TARGET = EMU65
 
+RESOURCES += qml/emu65-qml.qrc
+
 OTHER_FILES += \
-    EMU65/qml/EMU65/main.qml
+    qml/EMU65/Main.qml \
+    qml/EMU65/DebugWindow.qml

@@ -2,6 +2,7 @@
 #define KEYBOARDQTPROXY_H
 
 #include <QObject>
+#include <qqml.h>
 #include "../iocomponents/keyboard.h"
 #include "uiproxy.h"
 #include "uiproxycollection.h"
@@ -14,6 +15,9 @@
 class KeyboardProxy : public QObject, public UiProxy
 {
     Q_OBJECT
+    QML_SINGLETON
+    QML_NAMED_ELEMENT(Keyboard)
+    QML_UNCREATABLE("Created by C++")
     Q_PROPERTY (char pressedKey
                 READ GetPressedKey
                 WRITE SetPressedKey)

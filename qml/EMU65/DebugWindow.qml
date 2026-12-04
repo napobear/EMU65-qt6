@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Window
+import EMU65
 
 ApplicationWindow {
     visible: true
@@ -17,12 +18,12 @@ ApplicationWindow {
 
         Text {
             id: aimInspCpu
-            text: qsTr("CPU Status: ") + aimInspector.cpuStatus
+            text: qsTr("CPU Status: ") + AimInspector.cpuStatus
 
             Connections {
-                target: aimInspector
+                target: AimInspector
                 function onCpuStatusChanged() {
-                    aimInspCpu.text = qsTr("CPU Status: ") + aimInspector.cpuStatus
+                    aimInspCpu.text = qsTr("CPU Status: ") + AimInspector.cpuStatus
                 }
             }
         }
@@ -33,9 +34,9 @@ ApplicationWindow {
             text : qsTr("Memory Contents\n")
 
             Connections {
-                target: aimInspector
+                target: AimInspector
                 function onComponentStatusChanged() {
-                    aimInspComponent.text = qsTr("Memory Contents\n") + aimInspector.componentStatus
+                    aimInspComponent.text = qsTr("Memory Contents\n") + AimInspector.componentStatus
                 }
             }
         }
@@ -47,9 +48,9 @@ ApplicationWindow {
             text: qsTr("LED Registers\n")
 
             Connections {
-                target: aimInspector
+                target: AimInspector
                 function onLedStatusChanged() {
-                    aimInspLed.text = qsTr("LED Registers\n") + aimInspector.ledStatus
+                    aimInspLed.text = qsTr("LED Registers\n") + AimInspector.ledStatus
                 }
             }
         }
@@ -61,9 +62,9 @@ ApplicationWindow {
             text: qsTr("Printer Registers:\n")
 
             Connections {
-                target: aimInspector
+                target: AimInspector
                 function onPrinterStatusChanged() {
-                    aimInspPrinter.text = qsTr("Printer Registers:\n") + aimInspector.printerStatus
+                    aimInspPrinter.text = qsTr("Printer Registers:\n") + AimInspector.printerStatus
                 }
             }
         }
@@ -75,9 +76,9 @@ ApplicationWindow {
             text: qsTr("Keyboard Registers\n")
 
             Connections {
-                target: aimInspector
+                target: AimInspector
                 function onKeyboardStatusChanged() {
-                    aimInspKeyboard.text = qsTr("Keyboard Registers\n") + aimInspector.keyboardStatus
+                    aimInspKeyboard.text = qsTr("Keyboard Registers\n") + AimInspector.keyboardStatus
                 }
             }
         }

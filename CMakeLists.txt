@@ -43,22 +43,35 @@ set(SOURCES
 )
 
 qt_add_executable(EMU65 ${SOURCES} ${MOC_HEADERS})
+set_target_properties(EMU65 PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 target_include_directories(EMU65 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/ui
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/debug
 )
 
 target_compile_options(EMU65 PRIVATE -Wall -Wextra)
 target_compile_definitions(EMU65 PRIVATE EXEC6502)
 
-# QML files are loaded from the filesystem at runtime (CWD/qml/EMU65/).
-# Step 2 of the porting plan will migrate these to qt_add_qml_module
-# and embed them as Qt resources.
-set_source_files_properties(
-    qml/EMU65/main.qml
-    qml/EMU65/aiminspector.qml
-    PROPERTIES QT_QML_SKIP_QMLDIR_ENTRY TRUE
+qt_add_qml_module(EMU65
+    URI "EMU65"
+    VERSION 1.0
+    QML_FILES
+        qml/EMU65/Main.qml
+        qml/EMU65/DebugWindow.qml
+)
+
+qt_add_resources(EMU65 "images"
+    PREFIX "/EMU65"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}"
+    FILES
+        res/img/top-section.png
+        res/img/bottom-section.png
+        res/img/button-image.png
+        res/img/switch-image.png
+        res/img/rockwell-brand.png
 )
 
 target_link_libraries(EMU65 PRIVATE

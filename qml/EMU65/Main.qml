@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Window
+import EMU65
 
 ApplicationWindow {
     visible: true
@@ -16,7 +17,7 @@ ApplicationWindow {
             }
             MenuItem {
                 text: qsTr("Reset")
-                onTriggered: aim65.resetButton = true
+                onTriggered: Aim65.resetButton = true
             }
             MenuItem {
                 text: qsTr("Toggle RUN/STEP Mode")
@@ -133,7 +134,7 @@ ApplicationWindow {
 
             MouseArea {
                 anchors.fill : parent
-                onClicked: aim65.resetButton = true
+                onClicked: Aim65.resetButton = true
             }
         }
 
@@ -185,7 +186,7 @@ ApplicationWindow {
 
             Text {
                 id: ledScreen
-                text: ledDisplay.GetLedDisplay()
+                text: LedDisplay.GetLedDisplay()
                 color: "red"
                 font.pointSize: 30
                 anchors.left: parent.left
@@ -193,7 +194,7 @@ ApplicationWindow {
                 anchors.verticalCenter: parent.verticalCenter
 
                 Connections {
-                    target: ledDisplay
+                    target: LedDisplay
                     function onDisplayDigitChanged(text) {
                         ledScreen.text = text
                     }
@@ -217,7 +218,7 @@ ApplicationWindow {
         anchors.fill: parent
         Keys.onPressed: (event) => {
             if (event.text.length > 0)
-                keyboard.pressedKey = event.text
+                Keyboard.pressedKey = event.text
             event.accepted = true
         }
     }

@@ -2,6 +2,7 @@
 #define LEDDISPLAYQTPROXY_H
 
 #include <QObject>
+#include <qqml.h>
 #include <vector>
 #include "../globals.h"
 #include "../ui/uiproxy.h"
@@ -13,6 +14,9 @@
 class LedDisplayProxy : public QObject, public UiProxy
 {
     Q_OBJECT
+    QML_SINGLETON
+    QML_NAMED_ELEMENT(LedDisplay)
+    QML_UNCREATABLE("Created by C++")
 public:
     /**
      * @param numDisplays Number of displays the panel contains.

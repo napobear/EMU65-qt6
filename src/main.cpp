@@ -2,7 +2,6 @@
 #include <QThread>
 #include <QtGui/QGuiApplication>
 #include <QQmlApplicationEngine>
-#include <QQmlContext>
 #include "../include/aim65.h"
 #include "../include/ui/uiproxycollection.h"
 #include "../include/debug/aiminspector.h"
@@ -37,16 +36,16 @@ int main(int argc, char *argv[])
 
     aimThread.start();
 
-    // Context properties must be set before load() so that initial bindings
-    // evaluate against real objects, not undefined (Q3).
-    // A single engine loads both windows (Q4).
+    // Singleton instances must be set before loadFromModule() so that initial
+    // bindings evaluate against real objects, not undefined.
+    // A single engine loads both windows.
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty("aimInspector", AimInspector::GetInstance());
-    engine.rootContext()->setContextProperty("aim65",        proxyCollection->GetAim65Proxy());
-    engine.rootContext()->setContextProperty("keyboard",     keyboardProxy);
-    engine.rootContext()->setContextProperty("ledDisplay",   proxyCollection->GetLedDisplayProxy());
-    engine.load(QUrl("qml/EMU65/main.qml"));
-    engine.load(QUrl("qml/EMU65/aiminspector.qml"));
+    engine.setExternalSingletonInstance("EMU65", "AimInspector", AimInspector::GetInstance());
+    engine.setExternalSingletonInstance("EMU65", "Aim65",        proxyCollection->GetAim65Proxy());
+    engine.setExternalSingletonInstance("EMU65", "Keyboard",     keyboardProxy);
+    engine.setExternalSingletonInstance("EMU65", "LedDisplay",   proxyCollection->GetLedDisplayProxy());
+    engine.loadFromModule("EMU65", "Main");
+    engine.loadFromModule("EMU65", "DebugWindow");
 
     int ret = app.exec();
 
