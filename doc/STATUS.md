@@ -4,19 +4,21 @@ Hand-off between sessions, which run on more than one computer. **Read this befo
 
 The repository is the only thing that travels. Conversation history, Claude Code memory and `.claude/settings.local.json` stay on the machine where they were made, so anything a future session needs has to be written down here.
 
-Last updated: 2026-12-03 · branch `qt6`, forked from `master` at `0d9540f`.
+Last updated: 2026-12-04 · branch `qt6`, forked from `master` at `0d9540f`.
 
 ## Where the work is
 
-Porting EMU65 from Qt5 to Qt6. The plan is §5 of `doc/qt6-porting-analysis.md`; steps 1 to 5 are done. The application builds with both qmake and CMake on Qt 6.12, the QML loads, the threading rewrite is in, and the emulation fixes of step 5 are in. A 5-second offscreen run produces no errors.
+Porting EMU65 from Qt5 to Qt6. The plan is §5 of `doc/qt6-porting-analysis.md`; steps 1 to 5 are done, and step 6 is partly done. The application builds with both qmake and CMake on Qt 6.12 with zero warnings under `-Wall -Wextra`. A 5-second offscreen run on `t450` (GCC 16, Qt 6.12.0) produces no errors.
+
+Done in step 6:
+- `register` keyword removed from Fayzullin's M6502 core (`M6502.h`, `M6502.cpp`).
+- Missing `override` specifiers added to `IOChannel`, `Keyboard`, `Printer`, `LedDisplay`.
+- All `-Wall -Wextra` warnings eliminated (unused parameters, sign-compare, init order).
 
 ## Next step
 
-§5 step 6, the final C++17 cleanup:
+Remaining in §5 step 6:
 
-- the `register` keyword in Marat Fayzullin's core, which GCC only warns about but Clang rejects;
-- the remaining `override` and pointer-to-member `connect` conversions;
-- a warning-free build under `-Wall -Wextra`;
 - `QML_ELEMENT` / `QML_SINGLETON` registration, which also clears the `[unqualified]` qmllint warnings that `setContextProperty` leaves behind.
 
 ## Deferred on purpose
