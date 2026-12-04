@@ -20,6 +20,8 @@ flatpak-spawn --host sh -lc 'qmake6 --version'
 
 The host environment is not inherited. Variables set for this session, including the GitHub token, do not cross, and anything launched with `flatpak-spawn` therefore runs with the user's own credentials unless they are passed explicitly.
 
+The scoped GitHub PAT (*Contents: Read and write*, *Metadata: Read*, *Pull requests: Read and write*) is stored in the user's keyring under attributes `service=claude-code account=github`, labelled "Claude Code GitHub PAT". The `credential.helper` in `.claude/settings.local.json` looks it up with `secret-tool lookup service claude-code account github` and falls back to `$GH_TOKEN` (left empty) only if that fails, so the token is never in plaintext in that file.
+
 | | |
 |---|---|
 | Qt 6 | 6.12.0, `qmake6` on the host, headers under `/usr/lib64/qt6` |

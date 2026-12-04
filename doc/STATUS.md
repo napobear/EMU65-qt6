@@ -27,7 +27,7 @@ The porting plan (§5) is fully done. Remaining open items listed in the analysi
 
 ## Pending on the user
 
-- Rotate the GitHub token in `.claude/settings.local.json`: it has been in plaintext and has appeared in a session transcript. A replacement should be scoped to this repository with *Contents: Read and write* and *Metadata: Read*, rather than the `admin` the current one carries.
+- Revoke the old GitHub token (the one that carried `admin` scope and had appeared in a session transcript). Its replacement, scoped to this repository with *Contents: Read and write*, *Metadata: Read* and *Pull requests: Read and write*, is stored in the `aio` keyring (`secret-tool lookup service claude-code account github`) and `.claude/settings.local.json` no longer holds it in plaintext — see `doc/dev-environments.md`. Revoke the old one only after confirming `git fetch`/`push` work with the new one.
 
 ## Traps that have already cost time
 
