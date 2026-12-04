@@ -25,10 +25,6 @@ The porting plan (§5) is fully done. Remaining open items listed in the analysi
 - **PIA direction registers.** `CRA`/`CRB` bit 2 selects data register versus data direction register, and is not modelled, so the `$FF` the monitor writes at reset is read as display data. Harmless today: under the corrected LED decode that value leaves `W/` high, so nothing latches. It touches `IOComponent`, not just `LedDisplay`, which is why it was kept out of the LED rewrite. See §4.4.
 - **E11.** Resources are opened relative to the current directory, and `ImageContents()` can return `nullptr` into the `IOComponent` constructor unchecked.
 
-## Pending on the user
-
-- Revoke the old GitHub token (the one that carried `admin` scope and had appeared in a session transcript). Its replacement, scoped to this repository with *Contents: Read and write*, *Metadata: Read* and *Pull requests: Read and write*, is stored in the `aio` keyring (`secret-tool lookup service claude-code account github`) and `.claude/settings.local.json` no longer holds it in plaintext — see `doc/dev-environments.md`. Revoke the old one only after confirming `git fetch`/`push` work with the new one.
-
 ## Traps that have already cost time
 
 - **The toolchain can look missing when it is not.** Check `doc/dev-environments.md` for this machine before concluding anything is absent. A session once recorded "this computer has no Qt6" in writing; Qt6 was installed and merely outside the editor's sandbox.
